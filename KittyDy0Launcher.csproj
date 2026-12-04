@@ -8,6 +8,11 @@
     <UseWPF>true</UseWPF>
     <RootNamespace>KittyDy0Launcher</RootNamespace>
     <AssemblyName>KittyDy0Launcher</AssemblyName>
+    <Version>5.2.2</Version>
+    <AssemblyVersion>5.2.2.0</AssemblyVersion>
+    <FileVersion>5.2.2.0</FileVersion>
+    <InformationalVersion>5.2.2</InformationalVersion>
+    <Product>KittyDy0 Launcher</Product>
     <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
   </PropertyGroup>
 

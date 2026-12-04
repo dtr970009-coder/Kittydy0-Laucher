@@ -191,9 +191,12 @@ public sealed class SunriseService
         try
         {
             var current = Path.GetFullPath(launcherPath);
-            var root = Path.GetFullPath(PortableRuntimeRoot) + Path.DirectorySeparatorChar;
+            var runtimeRoot = Path.GetFullPath(PortableRuntimeRoot);
+            var root = runtimeRoot + Path.DirectorySeparatorChar;
             if (!current.StartsWith(root, StringComparison.OrdinalIgnoreCase)) return null;
-            return Directory.GetParent(current)?.Name;
+            var relative = Path.GetRelativePath(runtimeRoot, current);
+            return relative.Split(new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar },
+                StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
         }
         catch { return null; }
     }

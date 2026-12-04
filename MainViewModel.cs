@@ -140,6 +140,183 @@ public partial class MainViewModel : ObservableObject
         ThemeManager.Apply(LiquidGlassOn, value, Refraction);
     }
 
+    // ----- Cá nhân hóa -----
+    public string[] MenuDockLabels { get; } = { "Trên", "Dưới", "Trái", "Phải" }; // cùng thứ tự với NavDock
+
+    [ObservableProperty] private string menuDockLabel = "Trên";
+    [ObservableProperty] private string accentHex = "#FFB703";
+    [ObservableProperty] private string baseHex = "#12090D";
+    [ObservableProperty] private string textHex = "#F6E9EA";
+    [ObservableProperty] private Brush accentSwatch = Brushes.Transparent;
+    [ObservableProperty] private Brush baseSwatch = Brushes.Transparent;
+    [ObservableProperty] private Brush textSwatch = Brushes.Transparent;
+    [ObservableProperty] private double glassBrightness = 0.6;
+    [ObservableProperty] private double cardOpacity = 1.0;
+    [ObservableProperty] private double menuOpacity = 1.0;
+    [ObservableProperty] private double refractionStrength = 1.0;
+    [ObservableProperty] private double backgroundDim = 0.4;
+    [ObservableProperty] private bool fancyEffects;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasContrastWarning))]
+    private string contrastWarning = "";
+
+    public bool HasContrastWarning => ContrastWarning.Length > 0;
+
+    private bool _applyingPrefs;
+    private DispatcherTimer? _cfgSaveTimer;
+
+    partial void OnMenuDockLabelChanged(string value) => PrefsChanged();
+    partial void OnGlassBrightnessChanged(double value) => PrefsChanged();
+    partial void OnCardOpacityChanged(double value) => PrefsChanged();
+    partial void OnMenuOpacityChanged(double value) => PrefsChanged();
+    partial void OnRefractionStrengthChanged(double value) => PrefsChanged();
+    partial void OnBackgroundDimChanged(double value) => PrefsChanged();
+    partial void OnFancyEffectsChanged(bool value) => PrefsChanged();
+
+    partial void OnAccentHexChanged(string value) => HexChanged(value, c => _config.AccentColor = c, b => AccentSwatch = b);
+    partial void OnBaseHexChanged(string value) => HexChanged(value, c => _config.BaseColor = c, b => BaseSwatch = b);
+    partial void OnTextHexChanged(string value) => HexChanged(value, c => _config.TextColor = c, b => TextSwatch = b);
+
+    /// <summary>Mã HEX hợp lệ thì cập nhật ô màu mẫu và áp dụng ngay; đang gõ dở (chưa hợp lệ) thì giữ màu cũ.</summary>
+    private void HexChanged(string text, Action<string> store, Action<Brush> swatch)
+    {
+        if (!ThemePersonalizer.TryParseHex(text, out var c)) return;
+        var brush = new SolidColorBrush(c);
+        brush.Freeze();
+        swatch(brush);
+        if (_loading) return;
+        store(ThemePersonalizer.ToHex(c));
+        PrefsChanged();
+    }
+
+    private UiPrefs BuildPrefs() => new()
+    {
+        AccentColor = _config.AccentColor,
+        BaseColor = _config.BaseColor,
+        TextColor = _config.TextColor,
+        GlassBrightness = GlassBrightness,
+        CardOpacity = CardOpacity,
+        MenuOpacity = MenuOpacity,
+        RefractionStrength = RefractionStrength,
+        BackgroundDim = BackgroundDim,
+        MenuDock = (NavDock)Math.Max(0, Array.IndexOf(MenuDockLabels, MenuDockLabel)),
+        FancyEffects = FancyEffects
+    };
+
+    /// <summary>Áp dụng ngay thiết lập cá nhân hóa và lưu vào cấu hình (gom lại để không ghi file mỗi lần kéo thanh trượt).</summary>
+    private void PrefsChanged()
+    {
+        if (_loading || _applyingPrefs) return;
+        try
+        {
+            var p = BuildPrefs();
+            ThemeManager.SetPrefs(p);
+
+            _config.GlassBrightness = p.GlassBrightness;
+            _config.CardOpacity = p.CardOpacity;
+            _config.MenuOpacity = p.MenuOpacity;
+            _config.RefractionStrength = p.RefractionStrength;
+            _config.BackgroundDim = p.BackgroundDim;
+            _config.MenuDock = p.MenuDock;
+            _config.FancyEffects = p.FancyEffects;
+            QueueConfigSave();
+            UpdateContrast(p);
+        }
+        catch (Exception ex)
+        {
+            CrashLog.Write(ex, "PrefsChanged");
+        }
+    }
+
+    private void QueueConfigSave()
+    {
+        _cfgSaveTimer ??= new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+        _cfgSaveTimer.Tick -= OnCfgSaveTick;
+        _cfgSaveTimer.Tick += OnCfgSaveTick;
+        _cfgSaveTimer.Stop();
+        _cfgSaveTimer.Start();
+    }
+
+    private void OnCfgSaveTick(object? sender, EventArgs e)
+    {
+        _cfgSaveTimer?.Stop();
+        _config.Save();
+    }
+
+    /// <summary>Cảnh báo nếu chữ khó đọc trên nền (dưới 4.5:1) hoặc màu nhấn quá tối cho chữ trên nút chính.</summary>
+    private void UpdateContrast(UiPrefs p)
+    {
+        ThemePersonalizer.TryParseHex(p.TextColor, out var text);
+        ThemePersonalizer.TryParseHex(p.BaseColor, out var back);
+        ThemePersonalizer.TryParseHex(p.AccentColor, out var accent);
+
+        var parts = new List<string>();
+        var r = ThemePersonalizer.Contrast(text, back);
+        if (r < 4.5) parts.Add($"Chữ khó đọc trên nền (tương phản {r:0.0}:1, nên từ 4.5:1).");
+        var ra = ThemePersonalizer.Contrast(accent, System.Windows.Media.Color.FromRgb(0x1B, 0x0A, 0x0D));
+        if (ra < 4.5) parts.Add($"Màu nhấn khá tối nên chữ trên nút chính khó đọc (tương phản {ra:0.0}:1).");
+        ContrastWarning = string.Join(" ", parts);
+    }
+
+    private static readonly Dictionary<string, (string Accent, string Base, string Text)> ColorPresets = new()
+    {
+        ["Mặc định"] = ("#FFB703", "#12090D", "#F6E9EA"),
+        ["Hồng"] = ("#FF5FA8", "#14080F", "#FFEAF3"),
+        ["Xanh biển"] = ("#38BDF8", "#07111A", "#E6F4FF"),
+        ["Xanh lá"] = ("#3DDC84", "#07140E", "#E8FFF2"),
+        ["Tím"] = ("#A78BFA", "#0E0A18", "#F1ECFF"),
+        ["Đỏ"] = ("#E63946", "#140808", "#FFECEC")
+    };
+
+    [RelayCommand]
+    private void ApplyColorPreset(string? name)
+    {
+        if (name == null || !ColorPresets.TryGetValue(name, out var c)) return;
+        _applyingPrefs = true;
+        try { AccentHex = c.Accent; BaseHex = c.Base; TextHex = c.Text; }
+        finally { _applyingPrefs = false; }
+        PrefsChanged();
+    }
+
+    /// <summary>Đưa toàn bộ cá nhân hóa về mặc định (giao diện như bản gốc).</summary>
+    [RelayCommand]
+    private void ResetPersonalization()
+    {
+        var d = new UiPrefs();
+        _applyingPrefs = true;
+        try
+        {
+            AccentHex = d.AccentColor; BaseHex = d.BaseColor; TextHex = d.TextColor;
+            GlassBrightness = d.GlassBrightness; CardOpacity = d.CardOpacity; MenuOpacity = d.MenuOpacity;
+            RefractionStrength = d.RefractionStrength; BackgroundDim = d.BackgroundDim;
+            MenuDockLabel = MenuDockLabels[(int)d.MenuDock];
+            FancyEffects = d.FancyEffects;
+        }
+        finally { _applyingPrefs = false; }
+        PrefsChanged();
+        StatusText = "Đã đặt lại cá nhân hóa về mặc định.";
+    }
+
+    /// <summary>Mở thư mục con (mods, resourcepacks...) của instance đang chọn trong Explorer.</summary>
+    [RelayCommand]
+    private void OpenInstanceSubFolder(string? sub)
+    {
+        var inst = SelectedInstance;
+        if (inst == null) { StatusText = "Chưa chọn instance."; return; }
+        if (sub != null && (sub.Contains("..") || sub.Contains('/') || sub.Contains('\\'))) return;
+        try
+        {
+            var dir = string.IsNullOrEmpty(sub) ? inst.GameDir : Path.Combine(inst.GameDir, sub);
+            Directory.CreateDirectory(dir);
+            Process.Start(new ProcessStartInfo(dir) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            StatusText = "Không mở được thư mục: " + ex.Message;
+        }
+    }
+
     // ----- Tài khoản -----
     public string[] AuthModeLabels { get; } = { "Offline", "Microsoft", "Ely.by" };
 
@@ -218,6 +395,7 @@ public partial class MainViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(ImportModpackCommand))]
     [NotifyCanExecuteChangedFor(nameof(InstallLoaderCommand))]
     [NotifyCanExecuteChangedFor(nameof(InstallModCommand))]
+    [NotifyCanExecuteChangedFor(nameof(InstallSelectedModVersionCommand))]
     private bool isBusy;
 
     [ObservableProperty]
@@ -227,6 +405,7 @@ public partial class MainViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(ImportModpackCommand))]
     [NotifyCanExecuteChangedFor(nameof(InstallLoaderCommand))]
     [NotifyCanExecuteChangedFor(nameof(InstallModCommand))]
+    [NotifyCanExecuteChangedFor(nameof(InstallSelectedModVersionCommand))]
     private bool isGameRunning;
 
     [ObservableProperty] private double progress;
@@ -309,6 +488,16 @@ public partial class MainViewModel : ObservableObject
         PlayerName = _config.PlayerName;
         MrpackAssociated = FileAssociation.IsRegistered();
         Refraction = _config.Refraction;
+        {
+            var up = UiPrefs.From(_config);   // đã kẹp giá trị hợp lệ
+            _config.AccentColor = up.AccentColor; _config.BaseColor = up.BaseColor; _config.TextColor = up.TextColor;
+            AccentHex = up.AccentColor; BaseHex = up.BaseColor; TextHex = up.TextColor;
+            GlassBrightness = up.GlassBrightness; CardOpacity = up.CardOpacity; MenuOpacity = up.MenuOpacity;
+            RefractionStrength = up.RefractionStrength; BackgroundDim = up.BackgroundDim;
+            MenuDockLabel = MenuDockLabels[(int)up.MenuDock];
+            FancyEffects = up.FancyEffects;
+            UpdateContrast(up);
+        }
         // Khi có lỗi chưa xử lý lúc đang bật khúc xạ, App tắt hiệu ứng này; đồng bộ lại công tắc và cấu hình
         ThemeManager.RefractionForcedOff += () => Application.Current.Dispatcher.Invoke(() => { Refraction = false; });
         BackgroundImage = LoadImage(_config.BackgroundImage);
@@ -851,10 +1040,34 @@ public partial class MainViewModel : ObservableObject
     // Cửa sổ chi tiết
     [ObservableProperty] private bool isModDetailOpen;
     [ObservableProperty] private bool isModDetailLoading;
-    [ObservableProperty] private ModHit? modDetailHit;
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(InstallSelectedModVersionCommand))]
+    private ModHit? modDetailHit;
     [ObservableProperty] private ModDetail? modDetail;
 
     private int _modStamp;
+
+    // Lọc theo phiên bản Minecraft (vd 1.12.2); bỏ trống = theo instance đang chọn
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ModTargetText))]
+    private string modMcVersion = "";
+
+    // Danh sách phiên bản của mục đang xem chi tiết (để chọn đúng bản muốn cài)
+    public ObservableCollection<ModVersionInfo> ModVersions { get; } = new();
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(InstallSelectedModVersionCommand))]
+    private ModVersionInfo? selectedModVersion;
+
+    [ObservableProperty] private bool isModVersionsLoading;
+    public bool HasModVersions => ModVersions.Count > 0;
+
+    /// <summary>Phiên bản Minecraft người dùng nhập để lọc; null nếu bỏ trống hoặc sai định dạng.</summary>
+    private string? ValidModMc()
+    {
+        var t = (ModMcVersion ?? "").Trim();
+        return Regex.IsMatch(t, @"^\d+\.\d+(\.\d+)?$") ? t : null;
+    }
 
     private static string KindName(ModKind k) => k switch
     {
@@ -866,9 +1079,21 @@ public partial class MainViewModel : ObservableObject
     {
         get
         {
-            if (ModCategory == ModKind.Modpack)
-                return "Modpack được tải về rồi nhập thành một instance mới, cài sẵn đúng phiên bản Minecraft và mod loader của gói.";
+            var filter = ValidModMc();
             var i = SelectedInstance;
+
+            if (ModCategory == ModKind.Modpack)
+                return "Modpack được tải về rồi nhập thành một instance mới, cài sẵn đúng phiên bản Minecraft và mod loader của gói." +
+                       (filter != null ? $" Đang lọc theo Minecraft {filter}." : "");
+
+            if (filter != null)
+            {
+                var match = Instances.FirstOrDefault(x => x.VersionId == filter);
+                return match != null
+                    ? $"Đang xem bản cho Minecraft {filter} · sẽ cài vào \"{match.Name}\"."
+                    : $"Đang xem bản cho Minecraft {filter} · chưa có instance này, khi tải launcher sẽ hỏi tạo instance mới.";
+            }
+
             if (i == null) return "Chưa có instance nào.";
             if (ModCategory == ModKind.ResourcePack)
                 return $"Cài vào thư mục resourcepacks của \"{i.Name}\" · Minecraft {i.VersionId}";
@@ -876,6 +1101,19 @@ public partial class MainViewModel : ObservableObject
                 ? $"Minecraft {i.VersionId} · {LoaderInstaller.Label(i.LoaderType)} {i.LoaderVersion}".Trim()
                 : $"Minecraft {i.VersionId} · chưa có mod loader. Hãy cài loader ở tab Instance trước.";
         }
+    }
+
+    partial void OnModMcVersionChanged(string value)
+    {
+        if (_loading) return;
+        var mc = ValidModMc();
+        if (mc != null && ModCategory != ModKind.Modpack)
+        {
+            // Đã có instance đúng phiên bản thì tự chọn (ưu tiên instance có loader)
+            var match = Instances.Where(x => x.VersionId == mc).OrderByDescending(x => x.HasLoader).FirstOrDefault();
+            if (match != null && SelectedInstance != match) SelectedInstance = match;
+        }
+        RefreshModCompat();
     }
 
     partial void OnModSourceChanged(string value)
@@ -925,13 +1163,19 @@ public partial class MainViewModel : ObservableObject
         var page = ModPage;
         var query = ModQuery.Trim();
 
+        // Lọc theo phiên bản Minecraft người dùng nhập; loader chỉ lọc khi instance đúng phiên bản đó và có loader
+        var mcFilter = ValidModMc();
+        var sel = SelectedInstance;
+        string? loaderFilter = kind == ModKind.Mod && mcFilter != null && sel is { HasLoader: true } && sel.VersionId == mcFilter
+            ? sel.LoaderType : null;
+
         IsModSearching = true;
         ModStatus = $"Đang tải {KindName(kind)} từ {source}...";
         ModResults.Clear();
         try
         {
             var res = await new ModBrowser(AppendLog, _config.CurseForgeApiKey)
-                .SearchAsync(source, kind, query, page, CancellationToken.None);
+                .SearchAsync(source, kind, query, page, mcFilter, loaderFilter, CancellationToken.None);
             if (stamp != _modStamp) return;
 
             ModTotalPages = Math.Clamp((res.Total + ModBrowser.PageSize - 1) / ModBrowser.PageSize, 1, 500);
@@ -964,16 +1208,31 @@ public partial class MainViewModel : ObservableObject
     private void RefreshModCompat()
     {
         var inst = SelectedInstance;
+        var filter = ValidModMc();
         foreach (var h in ModResults)
         {
             if (h.Kind == ModKind.Modpack)
+            {
                 h.Warning = "";
+            }
+            else if (filter != null)
+            {
+                // Đang xem bản cho phiên bản Minecraft khác: kiểm tra theo phiên bản đó; loader chỉ biết khi instance cùng phiên bản
+                var ld = inst is { HasLoader: true } && inst.VersionId == filter ? inst.LoaderType : "";
+                h.Warning = h.CheckCompat(filter, ld);
+            }
             else if (inst == null)
+            {
                 h.Warning = "Chưa chọn instance để cài.";
+            }
             else if (h.Kind == ModKind.Mod && !inst.HasLoader)
+            {
                 h.Warning = $"Instance \"{inst.Name}\" chưa có mod loader. Cài loader ở tab Instance trước.";
+            }
             else
+            {
                 h.Warning = h.CheckCompat(inst.VersionId, inst.LoaderType);
+            }
         }
     }
 
@@ -1009,6 +1268,45 @@ public partial class MainViewModel : ObservableObject
         {
             if (ModDetailHit == hit) IsModDetailLoading = false;
         }
+
+        await LoadModVersionsAsync(hit);
+    }
+
+    /// <summary>Nạp danh sách phiên bản của mục đang xem và chọn sẵn bản hợp với phiên bản Minecraft đang nhắm tới.</summary>
+    private async Task LoadModVersionsAsync(ModHit hit)
+    {
+        ModVersions.Clear();
+        SelectedModVersion = null;
+        OnPropertyChanged(nameof(HasModVersions));
+        IsModVersionsLoading = true;
+        try
+        {
+            var list = await new ModBrowser(AppendLog, _config.CurseForgeApiKey).GetVersionsAsync(hit, CancellationToken.None);
+            if (ModDetailHit != hit) return;
+
+            foreach (var v in list) ModVersions.Add(v);
+            OnPropertyChanged(nameof(HasModVersions));
+
+            var inst = SelectedInstance;
+            var target = ValidModMc() ?? inst?.VersionId;
+            var loader = hit.Kind == ModKind.Mod && inst is { HasLoader: true } && (ValidModMc() == null || inst.VersionId == ValidModMc())
+                ? inst.LoaderType : null;
+            var accepted = loader == "quilt" ? new[] { "quilt", "fabric" } : loader != null ? new[] { loader } : Array.Empty<string>();
+
+            SelectedModVersion =
+                list.FirstOrDefault(v => target != null && v.McVersions.Contains(target) &&
+                                         (accepted.Length == 0 || v.Loaders.Count == 0 || v.Loaders.Any(accepted.Contains)))
+                ?? list.FirstOrDefault(v => target != null && v.McVersions.Contains(target))
+                ?? list.FirstOrDefault();
+        }
+        catch (Exception ex)
+        {
+            AppendLog("Không tải được danh sách phiên bản: " + ex.Message);
+        }
+        finally
+        {
+            if (ModDetailHit == hit) IsModVersionsLoading = false;
+        }
     }
 
     [RelayCommand]
@@ -1027,28 +1325,62 @@ public partial class MainViewModel : ObservableObject
 
     private bool CanInstallMod(ModHit? hit) => !IsBusy && !IsGameRunning;
 
-    /// <summary>
-    /// Tải về mục đã chọn. Mod và resource pack cài vào instance đang chọn (đúng phiên bản Minecraft, mod thì thêm loader);
-    /// modpack được tải rồi nhập thành instance mới.
-    /// </summary>
+    /// <summary>Tải về theo cách tự động: bản hợp với phiên bản Minecraft đang nhắm tới (ô lọc, hoặc instance đang chọn).</summary>
     [RelayCommand(CanExecute = nameof(CanInstallMod))]
-    private async Task InstallModAsync(ModHit? hit)
+    private async Task InstallModAsync(ModHit? hit) => await InstallModCoreAsync(hit, null);
+
+    private bool CanInstallSelectedVersion() => !IsBusy && !IsGameRunning && ModDetailHit != null && SelectedModVersion != null;
+
+    /// <summary>Cài đúng phiên bản người dùng đã chọn trong cửa sổ chi tiết (ví dụ bản cho Minecraft 1.12.2).</summary>
+    [RelayCommand(CanExecute = nameof(CanInstallSelectedVersion))]
+    private async Task InstallSelectedModVersionAsync() => await InstallModCoreAsync(ModDetailHit, SelectedModVersion);
+
+    /// <summary>
+    /// Tải về một mục. Mod và resource pack cài vào instance đúng phiên bản Minecraft: dùng instance đang chọn nếu đúng,
+    /// không thì chuyển sang instance có sẵn đúng phiên bản, không có thì hỏi để tạo instance mới (kèm mod loader).
+    /// Modpack được tải rồi nhập thành instance mới.
+    /// </summary>
+    private async Task InstallModCoreAsync(ModHit? hit, ModVersionInfo? ver)
     {
         if (hit == null) return;
         IsModDetailOpen = false;
 
         if (hit.Kind == ModKind.Modpack)
         {
-            await InstallModpackAsync(hit);
+            await InstallModpackAsync(hit, ver);
             return;
         }
 
+        // Phiên bản Minecraft cần cài cho: theo bản đã chọn, hoặc ô lọc, hoặc instance đang chọn
+        var filter = ValidModMc();
         var inst = SelectedInstance;
-        if (inst == null)
+        string? mc = ver != null
+            ? (filter != null && ver.McVersions.Contains(filter) ? filter
+               : inst != null && ver.McVersions.Contains(inst.VersionId) ? inst.VersionId
+               : ver.McVersions.FirstOrDefault())
+            : filter ?? inst?.VersionId;
+        if (mc == null)
         {
-            ModStatus = "Hãy chọn một instance để cài vào.";
+            ModStatus = "Hãy chọn một instance hoặc nhập phiên bản Minecraft.";
             return;
         }
+
+        // Instance đích phải đúng phiên bản Minecraft
+        if (inst == null || inst.VersionId != mc)
+        {
+            var existing = Instances.Where(i => i.VersionId == mc).OrderByDescending(i => i.HasLoader).FirstOrDefault();
+            if (existing != null)
+            {
+                inst = existing;
+                SelectedInstance = existing;
+            }
+            else
+            {
+                inst = await CreateInstanceForModAsync(hit, ver, mc);
+                if (inst == null) return; // người dùng hủy hoặc tạo lỗi
+            }
+        }
+
         if (hit.Kind == ModKind.Mod && !inst.HasLoader)
         {
             ModStatus = "Instance này chưa có mod loader. Hãy cài loader ở tab Instance trước.";
@@ -1058,8 +1390,21 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
-        // Không hợp phiên bản/loader của instance: cảnh báo, mặc định là không cài
-        if (hit.HasWarning)
+        // Bản đã chọn dành cho loader khác với loader của instance
+        if (ver != null && hit.Kind == ModKind.Mod && ver.Loaders.Count > 0)
+        {
+            var accepted = inst.LoaderType == "quilt" ? new[] { "quilt", "fabric" } : new[] { inst.LoaderType };
+            if (!ver.Loaders.Any(accepted.Contains))
+            {
+                var ask = MessageBox.Show(
+                    $"Phiên bản này dành cho {string.Join(", ", ver.Loaders.Select(LoaderInstaller.Label))} " +
+                    $"nhưng instance \"{inst.Name}\" dùng {LoaderInstaller.Label(inst.LoaderType)}.\n\nVẫn cài?",
+                    "Cảnh báo mod loader", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+                if (ask != MessageBoxResult.Yes) return;
+            }
+        }
+        // Cài tự động mà mục không hợp phiên bản/loader thì cảnh báo, mặc định là không cài
+        else if (ver == null && hit.HasWarning)
         {
             var ask = MessageBox.Show(
                 $"{hit.Title}\n\n⚠ {hit.Warning}\n\n" +
@@ -1077,16 +1422,17 @@ public partial class MainViewModel : ObservableObject
         try
         {
             var what = KindName(hit.Kind);
-            AppendLog($"=== Cài {what} {hit.Title} ({hit.Source}) vào \"{inst.Name}\": Minecraft {inst.VersionId}" +
-                      (hit.Kind == ModKind.Mod ? $", {inst.LoaderLabel}" : "") + " ===");
+            AppendLog($"=== Cài {what} {hit.Title} ({hit.Source}) vào \"{inst.Name}\": Minecraft {mc}" +
+                      (hit.Kind == ModKind.Mod ? $", {inst.LoaderLabel}" : "") +
+                      (ver != null ? $", bản đã chọn: {ver.Name}" : "") + " ===");
             var res = await new ModBrowser(AppendLog, _config.CurseForgeApiKey).InstallAsync(
-                hit, inst.VersionId, inst.LoaderType, inst.GameDir, Report, cts.Token);
+                hit, mc, inst.LoaderType, inst.GameDir, Report, cts.Token, ver?.Id);
 
             Progress = 100;
             foreach (var w in res.Warnings) AppendLog("CẢNH BÁO: " + w);
             var deps = res.Installed.Count - 1;
             ModStatus = $"Đã cài {hit.Title}" + (deps > 0 ? $" cùng {deps} mod phụ thuộc" : "") +
-                        $" vào \"{inst.Name}\"." + (res.Warnings.Count > 0 ? " Có cảnh báo, xem tab Nhật ký." : "");
+                        $" vào \"{inst.Name}\" (Minecraft {mc})." + (res.Warnings.Count > 0 ? " Có cảnh báo, xem tab Nhật ký." : "");
             StatusText = ModStatus;
         }
         catch (OperationCanceledException)
@@ -1114,8 +1460,89 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
-    /// <summary>Tải file modpack bản mới nhất rồi nhập thành instance mới (dùng lại luồng nhập modpack có sẵn).</summary>
-    private async Task InstallModpackAsync(ModHit hit)
+    /// <summary>Chọn mod loader phù hợp cho một instance mới: theo loader mà bản/mục hỗ trợ; Minecraft cũ (dưới 1.14) chỉ có Forge.</summary>
+    private static string? PickLoaderFor(ModHit hit, ModVersionInfo? ver, string mc)
+    {
+        if (hit.Kind != ModKind.Mod) return null;
+
+        var found = new List<string>();
+        if (ver != null) found.AddRange(ver.Loaders);
+        found.AddRange(hit.Loaders);
+        if (hit.Builds != null) found.AddRange(hit.Builds.Where(b => b.Mc == mc && b.Loader.Length > 0).Select(b => b.Loader));
+        var available = found.Select(l => l.ToLowerInvariant()).Distinct().ToList();
+
+        var old = Version.TryParse(mc, out var v) && v < new Version(1, 14);
+        var order = old ? new[] { "forge" } : new[] { "fabric", "forge", "neoforge", "quilt" };
+        foreach (var l in order)
+            if (available.Contains(l)) return l;
+        return old ? "forge" : available.FirstOrDefault() ?? "fabric";
+    }
+
+    /// <summary>Hỏi rồi tạo instance mới đúng phiên bản Minecraft (kèm mod loader nếu cần). Trả về null nếu hủy hoặc lỗi.</summary>
+    private async Task<Instance?> CreateInstanceForModAsync(ModHit hit, ModVersionInfo? ver, string mc)
+    {
+        var cur = SelectedInstance;
+        var loader = PickLoaderFor(hit, ver, mc);
+        var what = loader != null ? $"Minecraft {mc} + {LoaderInstaller.Label(loader)}" : $"Minecraft {mc}";
+
+        var ask = MessageBox.Show(
+            (cur != null ? $"Instance đang chọn (\"{cur.Name}\") dùng Minecraft {cur.VersionId}, còn bạn muốn cài cho Minecraft {mc}.\n\n" : "") +
+            $"Tạo instance mới \"{what}\" rồi cài \"{hit.Title}\" vào đó?\n\n" +
+            $"Launcher sẽ tự tải Minecraft {mc}" + (loader != null ? " và mod loader" : "") + ", có thể mất vài phút.",
+            "Chưa có instance đúng phiên bản", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.Yes);
+        if (ask != MessageBoxResult.Yes) return null;
+
+        var ni = new Instance
+        {
+            Name = loader != null ? $"Minecraft {mc} {LoaderInstaller.Label(loader)}" : $"Minecraft {mc}",
+            VersionId = mc,
+            RamMb = _config.DefaultRamMb
+        };
+
+        IsBusy = true;
+        Progress = 0;
+        var cts = new CancellationTokenSource();
+        _cts = cts;
+        try
+        {
+            AppendLog($"=== Tạo instance \"{ni.Name}\" cho {what} ===");
+            if (loader != null)
+            {
+                var launchId = await new LoaderInstaller(AppendLog).InstallAsync(
+                    loader, mc, "", c => ResolveInstallerJavaAsync(mc, c), Report, cts.Token);
+                ni.LoaderType = loader;
+                ni.LoaderVersion = LoaderInstaller.VersionFromId(loader, launchId, mc);
+                ni.LaunchId = launchId;
+            }
+            InstanceStore.Save(ni);
+            AddInstance(ni);
+            SelectedInstance = ni;
+            return ni;
+        }
+        catch (OperationCanceledException)
+        {
+            ModStatus = "Đã hủy tạo instance.";
+            try { InstanceStore.Delete(ni); } catch { }
+            return null;
+        }
+        catch (Exception ex)
+        {
+            AppendLog("LỖI tạo instance: " + ex);
+            ModStatus = "Không tạo được instance: " + ex.Message + " (xem tab Nhật ký)";
+            StatusText = ModStatus;
+            try { InstanceStore.Delete(ni); } catch { }
+            return null;
+        }
+        finally
+        {
+            IsBusy = false;
+            _cts = null;
+            cts.Dispose();
+        }
+    }
+
+    /// <summary>Tải file modpack (đúng phiên bản đã chọn, hoặc bản mới nhất hợp với ô lọc Minecraft) rồi nhập thành instance mới.</summary>
+    private async Task InstallModpackAsync(ModHit hit, ModVersionInfo? ver)
     {
         string? path = null;
         IsBusy = true;
@@ -1124,9 +1551,21 @@ public partial class MainViewModel : ObservableObject
         _cts = cts;
         try
         {
-            AppendLog($"=== Tải modpack {hit.Title} ({hit.Source}) ===");
-            path = await new ModBrowser(AppendLog, _config.CurseForgeApiKey)
-                .DownloadModpackAsync(hit, Path.Combine(AppPaths.Cache, "modpacks"), Report, cts.Token);
+            var browser = new ModBrowser(AppendLog, _config.CurseForgeApiKey);
+
+            // Không chọn bản cụ thể mà có lọc Minecraft: lấy bản mới nhất hợp với phiên bản đó
+            var filter = ValidModMc();
+            if (ver == null && filter != null)
+            {
+                Report(-1, $"Đang tìm bản của {hit.Title} cho Minecraft {filter}...");
+                var all = await browser.GetVersionsAsync(hit, cts.Token);
+                ver = all.FirstOrDefault(v => v.McVersions.Contains(filter) && v.Type == "release")
+                      ?? all.FirstOrDefault(v => v.McVersions.Contains(filter))
+                      ?? throw new ModException($"{hit.Title}: không có bản cho Minecraft {filter}. Hãy mở Chi tiết để chọn phiên bản khác.");
+            }
+
+            AppendLog($"=== Tải modpack {hit.Title} ({hit.Source})" + (ver != null ? $", bản {ver.Name}" : "") + " ===");
+            path = await browser.DownloadModpackAsync(hit, Path.Combine(AppPaths.Cache, "modpacks"), Report, cts.Token, ver?.Id);
             Progress = 100;
             ModStatus = $"Đã tải {Path.GetFileName(path)}. Đang nhập modpack...";
         }

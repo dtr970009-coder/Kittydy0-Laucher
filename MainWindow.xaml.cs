@@ -25,10 +25,13 @@ public partial class MainWindow : LiquidGlassWindow
                 Dispatcher.InvokeAsync(GlassBackdrop.Invalidate, System.Windows.Threading.DispatcherPriority.Render);
         };
 
+        ThemeManager.Changed += ApplyNavDock; // đổi vị trí menu trong Cài đặt thì áp dụng ngay
+
         SingleInstance.ActivateRequested += BringToFront;
         SingleInstance.FileRequested += OnFileRequested;
         Closed += (_, _) =>
         {
+            ThemeManager.Changed -= ApplyNavDock;
             SingleInstance.ActivateRequested -= BringToFront;
             SingleInstance.FileRequested -= OnFileRequested;
         };
@@ -52,6 +55,9 @@ public partial class MainWindow : LiquidGlassWindow
         {
             // Ảnh nền làm nguồn khúc xạ cho mọi thấu kính kính-lỏng
             GlassBackdrop.SetSource(BackdropArt);
+
+            // Vị trí thanh menu theo cá nhân hóa (đặt trước khi định vị chỉ báo)
+            ApplyNavDock();
 
             MoveIndicator(NavHome, animate: false);
             ShowPage("home");
@@ -148,60 +154,136 @@ public partial class MainWindow : LiquidGlassWindow
         ShowPage(rb.Tag as string ?? "home");
     }
 
+    private NavDock? _dock;
+    private bool _navVertical;
+
+    private RadioButton? CheckedNavItem() => NavItems.Children.OfType<RadioButton>().FirstOrDefault(r => r.IsChecked == true);
+
     /// <summary>
-    /// Chuyển giọt kính vàng tới mục menu được chọn. Khi chuyển, giọt kéo dãn ra phủ cả mục cũ lẫn mới
-    /// (như chất lỏng bị kéo), bẹp nhẹ theo chiều dọc rồi co lại và nảy vào đúng mục (~460ms).
+    /// Đặt thanh menu ở phía người dùng chọn (trên, dưới, trái, phải). Trái/phải thì xếp mục theo chiều dọc.
+    /// Chỉ làm việc khi vị trí thật sự đổi.
+    /// </summary>
+    private void ApplyNavDock()
+    {
+        try
+        {
+            var dock = ThemeManager.Prefs.MenuDock;
+            if (_dock == dock) return;
+            _dock = dock;
+
+            // Tháo thanh menu khỏi chỗ cũ
+            switch (NavBar.Parent)
+            {
+                case Panel p: p.Children.Remove(NavBar); break;
+                case Border bd: bd.Child = null; break;
+            }
+
+            _navVertical = dock is NavDock.Left or NavDock.Right;
+            NavItems.Orientation = _navVertical ? Orientation.Vertical : Orientation.Horizontal;
+
+            switch (dock)
+            {
+                case NavDock.Left:
+                    NavSlotLeft.Child = NavBar;
+                    break;
+                case NavDock.Right:
+                    NavSlotRight.Child = NavBar;
+                    break;
+                case NavDock.Bottom:
+                    NavSlotBottom.Child = NavBar;
+                    break;
+                default:
+                    TitleBarGrid.Children.Add(NavBar);
+                    Grid.SetColumn(NavBar, 1);
+                    NavBar.HorizontalAlignment = HorizontalAlignment.Center;
+                    break;
+            }
+
+            UpdateLayout(); // đo lại để đặt chỉ báo đúng chỗ ngay
+            if (CheckedNavItem() is { } cur) MoveIndicator(cur, animate: false);
+        }
+        catch (Exception ex)
+        {
+            CrashLog.Write(ex, "NavDock");
+        }
+    }
+
+    /// <summary>
+    /// Chuyển chỉ báo tới mục menu được chọn, theo chiều ngang hoặc dọc tùy vị trí menu.
+    /// Mặc định trượt gọn ~220ms; bật "Hiệu ứng tương tác" thì kéo dãn phủ cả mục cũ lẫn mới rồi nảy vào (~460ms).
     /// Tắt chuyển động (Windows hoặc cài đặt) thì nhảy thẳng tới đích.
     /// </summary>
     private void MoveIndicator(FrameworkElement target, bool animate)
     {
         var p = target.TranslatePoint(new Point(0, 0), NavHost);
-        var x1 = p.X;
-        var w1 = target.ActualWidth;
-        NavIndicator.Height = target.ActualHeight;
+        var vert = _navVertical;
+        var pos1 = vert ? p.Y : p.X;
+        var len1 = vert ? target.ActualHeight : target.ActualWidth;
         NavIndicator.Opacity = 1;
 
-        var x0 = NavMove.X;
-        var w0 = NavIndicator.ActualWidth;
+        var moveProp = vert ? TranslateTransform.YProperty : TranslateTransform.XProperty;
+        var otherMove = vert ? TranslateTransform.XProperty : TranslateTransform.YProperty;
+        var sizeProp = vert ? HeightProperty : WidthProperty;
+        var squashProp = vert ? ScaleTransform.ScaleXProperty : ScaleTransform.ScaleYProperty;
 
-        if (!animate || !ThemeManager.MotionEnabled || w0 < 1)
+        var pos0 = vert ? NavMove.Y : NavMove.X;
+        var len0 = vert ? NavIndicator.ActualHeight : NavIndicator.ActualWidth;
+
+        // Trục còn lại luôn khớp kích thước mục
+        if (vert) NavIndicator.Width = target.ActualWidth; else NavIndicator.Height = target.ActualHeight;
+        NavMove.BeginAnimation(otherMove, null);
+        if (vert) NavMove.X = 0; else NavMove.Y = 0;
+
+        if (!animate || !ThemeManager.MotionEnabled || len0 < 1)
         {
-            NavMove.BeginAnimation(TranslateTransform.XProperty, null);
+            NavMove.BeginAnimation(moveProp, null);
             NavIndicator.BeginAnimation(WidthProperty, null);
+            NavIndicator.BeginAnimation(HeightProperty, null);
+            NavScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
             NavScale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
-            NavMove.X = x1;
-            NavIndicator.Width = w1;
+            NavScale.ScaleX = 1;
             NavScale.ScaleY = 1;
+            if (vert) { NavMove.Y = pos1; NavIndicator.Height = len1; NavIndicator.Width = target.ActualWidth; }
+            else { NavMove.X = pos1; NavIndicator.Width = len1; NavIndicator.Height = target.ActualHeight; }
             return;
         }
 
-        // Vùng kéo dãn: phủ từ mép trái nhất tới mép phải nhất của mục cũ và mục mới
-        var left = Math.Min(x0, x1);
-        var span = Math.Max(x0 + w0, x1 + w1) - left;
+        if (!ThemeManager.FancyEffects)
+        {
+            // Trượt đơn giản, không kéo dãn hay nảy
+            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+            var dur = TimeSpan.FromMilliseconds(220);
+            NavMove.BeginAnimation(moveProp, new DoubleAnimation(pos1, dur) { EasingFunction = ease });
+            NavIndicator.BeginAnimation(sizeProp, new DoubleAnimation(len1, dur) { EasingFunction = ease });
+            return;
+        }
+
+        // Kéo dãn: phủ từ mép đầu tới mép cuối của mục cũ và mục mới
+        var start = Math.Min(pos0, pos1);
+        var span = Math.Max(pos0 + len0, pos1 + len1) - start;
         var total = TimeSpan.FromMilliseconds(460);
         var stretchEase = new CubicEase { EasingMode = EasingMode.EaseOut };
         var settleEase = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.3 };
 
-        var ax = new DoubleAnimationUsingKeyFrames { Duration = total };
-        ax.KeyFrames.Add(new EasingDoubleKeyFrame(x0, KeyTime.FromPercent(0)));
-        ax.KeyFrames.Add(new EasingDoubleKeyFrame(left, KeyTime.FromPercent(0.38), stretchEase));
-        ax.KeyFrames.Add(new EasingDoubleKeyFrame(x1, KeyTime.FromPercent(1), settleEase));
+        var am = new DoubleAnimationUsingKeyFrames { Duration = total };
+        am.KeyFrames.Add(new EasingDoubleKeyFrame(pos0, KeyTime.FromPercent(0)));
+        am.KeyFrames.Add(new EasingDoubleKeyFrame(start, KeyTime.FromPercent(0.38), stretchEase));
+        am.KeyFrames.Add(new EasingDoubleKeyFrame(pos1, KeyTime.FromPercent(1), settleEase));
 
-        var aw = new DoubleAnimationUsingKeyFrames { Duration = total };
-        aw.KeyFrames.Add(new EasingDoubleKeyFrame(w0, KeyTime.FromPercent(0)));
-        aw.KeyFrames.Add(new EasingDoubleKeyFrame(span, KeyTime.FromPercent(0.38), stretchEase));
-        aw.KeyFrames.Add(new EasingDoubleKeyFrame(w1, KeyTime.FromPercent(1), settleEase));
+        var al = new DoubleAnimationUsingKeyFrames { Duration = total };
+        al.KeyFrames.Add(new EasingDoubleKeyFrame(len0, KeyTime.FromPercent(0)));
+        al.KeyFrames.Add(new EasingDoubleKeyFrame(span, KeyTime.FromPercent(0.38), stretchEase));
+        al.KeyFrames.Add(new EasingDoubleKeyFrame(len1, KeyTime.FromPercent(1), settleEase));
 
-        // Bẹp khi đang kéo dãn, phình nhẹ khi co lại, rồi về 1
-        var ay = new DoubleAnimationUsingKeyFrames { Duration = total };
-        ay.KeyFrames.Add(new EasingDoubleKeyFrame(1.0, KeyTime.FromPercent(0)));
-        ay.KeyFrames.Add(new EasingDoubleKeyFrame(0.86, KeyTime.FromPercent(0.38), stretchEase));
-        ay.KeyFrames.Add(new EasingDoubleKeyFrame(1.06, KeyTime.FromPercent(0.75), stretchEase));
-        ay.KeyFrames.Add(new EasingDoubleKeyFrame(1.0, KeyTime.FromPercent(1), stretchEase));
+        var sq = new DoubleAnimationUsingKeyFrames { Duration = total };
+        sq.KeyFrames.Add(new EasingDoubleKeyFrame(1.0, KeyTime.FromPercent(0)));
+        sq.KeyFrames.Add(new EasingDoubleKeyFrame(0.86, KeyTime.FromPercent(0.38), stretchEase));
+        sq.KeyFrames.Add(new EasingDoubleKeyFrame(1.06, KeyTime.FromPercent(0.75), stretchEase));
+        sq.KeyFrames.Add(new EasingDoubleKeyFrame(1.0, KeyTime.FromPercent(1), stretchEase));
 
-        NavMove.BeginAnimation(TranslateTransform.XProperty, ax);
-        NavIndicator.BeginAnimation(WidthProperty, aw);
-        NavScale.BeginAnimation(ScaleTransform.ScaleYProperty, ay);
+        NavMove.BeginAnimation(moveProp, am);
+        NavIndicator.BeginAnimation(sizeProp, al);
+        NavScale.BeginAnimation(squashProp, sq);
     }
 
     private void ShowPage(string tag)

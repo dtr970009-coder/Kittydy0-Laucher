@@ -38,6 +38,10 @@ public class GlassSurface : Control
     public static readonly DependencyProperty HotLevelProperty = DependencyProperty.Register(
         nameof(HotLevel), typeof(double), typeof(GlassSurface), new PropertyMetadata(0.0));
 
+    /// <summary>Mức hiện điểm sáng bám theo con trỏ 0..1 (chỉ dùng khi bật hiệu ứng tương tác).</summary>
+    public static readonly DependencyProperty SpotLevelProperty = DependencyProperty.Register(
+        nameof(SpotLevel), typeof(double), typeof(GlassSurface), new PropertyMetadata(0.0));
+
     /// <summary>Mức hiện vòng focus bàn phím 0..1.</summary>
     public static readonly DependencyProperty FocusLevelProperty = DependencyProperty.Register(
         nameof(FocusLevel), typeof(double), typeof(GlassSurface), new PropertyMetadata(0.0));
@@ -98,6 +102,7 @@ public class GlassSurface : Control
         var next = new CornerRadius(r);
         if (next != RenderRadius) RenderRadius = next;
     }
+    public double SpotLevel { get => (double)GetValue(SpotLevelProperty); set => SetValue(SpotLevelProperty, value); }
     public double HotLevel { get => (double)GetValue(HotLevelProperty); set => SetValue(HotLevelProperty, value); }
     public double FocusLevel { get => (double)GetValue(FocusLevelProperty); set => SetValue(FocusLevelProperty, value); }
     public bool IsAccent { get => (bool)GetValue(IsAccentProperty); set => SetValue(IsAccentProperty, value); }

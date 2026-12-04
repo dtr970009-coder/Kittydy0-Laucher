@@ -12,7 +12,12 @@ internal static class LensRenderer
     private const float StrengthK = 1.25f; // độ kéo ở mép = bevel * hệ số này
     private const float Chroma = 0.26f;    // độ lệch giữa các kênh màu
     private const float Spec = 0.55f;      // độ sáng phản chiếu ở vành
-    private const float Tint = 0.06f;      // sương trắng
+
+    /// <summary>Hệ số độ mạnh khúc xạ (1 = mặc định), do ThemeManager đặt theo cài đặt của người dùng.</summary>
+    internal static float StrengthScale = 1f;
+
+    /// <summary>Độ sương trắng phủ lên thấu kính (độ sáng kính).</summary>
+    internal static float TintAmount = 0.06f;
     private const float Lx = -0.62f;       // hướng ánh sáng (từ trên-trái)
     private const float Ly = -0.78f;
 
@@ -29,7 +34,8 @@ internal static class LensRenderer
         var r = Math.Max(1f, Math.Min(radius, Math.Min(w, h) / 2f));
         var bevel = Math.Max(2f, Math.Min(r, bevelMax));
         var invBevel = 1f / bevel;
-        var strength = bevel * StrengthK;
+        var strength = bevel * StrengthK * StrengthScale;
+        var tint = TintAmount;
         float bx = w / 2f - r, by = h / 2f - r;
 
         for (var y = 0; y < h; y++)
@@ -92,9 +98,9 @@ internal static class LensRenderer
                     bb = Math.Min(bb + s, 1f);
                 }
 
-                rr = rr * (1f - Tint) + Tint;
-                gg = gg * (1f - Tint) + Tint;
-                bb = bb * (1f - Tint) + Tint;
+                rr = rr * (1f - tint) + tint;
+                gg = gg * (1f - tint) + tint;
+                bb = bb * (1f - tint) + tint;
 
                 // Màu nhân sẵn alpha (premultiplied)
                 dst[o] = (byte)(bb * alpha * 255f + 0.5f);

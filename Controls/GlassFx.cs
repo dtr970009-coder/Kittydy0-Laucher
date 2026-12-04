@@ -88,7 +88,7 @@ public static class GlassFx
     private static void OnLeave(object s, MouseEventArgs e) { if (s is FrameworkElement fe) { Press(fe, false); Hover(fe, false); } }
     private static void OnMove(object s, MouseEventArgs e)
     {
-        if (!ThemeManager.GlassOn || s is not FrameworkElement fe || !fe.IsEnabled) return;
+        if (!ThemeManager.GlassOn || !ThemeManager.FancyEffects || s is not FrameworkElement fe || !fe.IsEnabled) return;
         if (Part<GlassSurface>(fe, "PART_Surface") is { } surface) surface.MoveSpot(e.GetPosition(surface));
     }
 
@@ -114,10 +114,15 @@ public static class GlassFx
 
     private static void Hover(FrameworkElement fe, bool on)
     {
+        // Mặc định chỉ sáng nhẹ viền khi rê chuột; điểm sáng theo chuột và nâng nút chỉ có khi bật "Hiệu ứng tương tác"
+        var fancy = ThemeManager.FancyEffects;
         if (Part<GlassSurface>(fe, "PART_Surface") is { } surface)
-            AnimateTo(surface, GlassSurface.HotLevelProperty, on ? 1 : 0, on ? 160 : 280);
+        {
+            AnimateTo(surface, GlassSurface.HotLevelProperty, on ? (fancy ? 1 : 0.4) : 0, on ? 160 : 280);
+            AnimateTo(surface, GlassSurface.SpotLevelProperty, on && fancy ? 1 : 0, on ? 160 : 280);
+        }
 
-        var lift = GetLift(fe);
+        var lift = fancy ? GetLift(fe) : 0;
         if (lift != 0 && Part<TranslateTransform>(fe, "PART_Lift") is { } t)
             AnimateTo(t, TranslateTransform.YProperty, on ? lift : 0, 200, new CubicEase { EasingMode = EasingMode.EaseOut });
     }
@@ -125,7 +130,7 @@ public static class GlassFx
     private static void Press(FrameworkElement fe, bool on)
     {
         var k = GetPressScale(fe);
-        if (k >= 1 || Part<ScaleTransform>(fe, "PART_Scale") is not { } sc) return;
+        if (!ThemeManager.FancyEffects || k >= 1 || Part<ScaleTransform>(fe, "PART_Scale") is not { } sc) return;
 
         // Ấn xuống thì bẹp theo chiều dọc và hơi phình ngang; thả ra thì nảy lại (cảm giác chất lỏng)
         IEasingFunction ease = on
@@ -191,7 +196,7 @@ public static class GlassFx
 
         private void Refresh()
         {
-            if (_b.IsLoaded && _b.IsVisible && ThemeManager.GlassOn && ThemeManager.AmbientMotion) Start();
+            if (_b.IsLoaded && _b.IsVisible && ThemeManager.GlassOn && ThemeManager.AmbientMotion && ThemeManager.FancyEffects) Start();
             else Stop();
         }
 

@@ -16,12 +16,11 @@
             -->
             <Grid x:Name="BackdropArt" IsHitTestVisible="False" ClipToBounds="True">
                 <Rectangle Fill="{DynamicResource WindowBg}"/>
-                <Image x:Name="ArtImage" Source="{Binding BackgroundImage}" Stretch="UniformToFill" Opacity="0.62"
-                       Visibility="{DynamicResource LgLayerVisibility}"/>
+                <Image x:Name="ArtImage" Source="{Binding BackgroundImage}" Stretch="UniformToFill" Opacity="0.85"
+                       Visibility="{Binding HasBackgroundImage, Converter={StaticResource BoolToVis}}"/>
                 <!-- Làm tối nhẹ ảnh nền để chữ trên thẻ luôn dễ đọc, kể cả với ảnh sáng -->
-                <Grid Visibility="{DynamicResource LgLayerVisibility}" IsHitTestVisible="False">
-                    <Rectangle Fill="#73120A0D" Visibility="{Binding HasBackgroundImage, Converter={StaticResource BoolToVis}}"/>
-                </Grid>
+                <Rectangle Fill="#120A0D" IsHitTestVisible="False" Opacity="{DynamicResource BackdropDim}"
+                           Visibility="{Binding HasBackgroundImage, Converter={StaticResource BoolToVis}}"/>
                 <Rectangle IsHitTestVisible="False" Visibility="{DynamicResource LgLayerVisibility}">
                     <Rectangle.Fill>
                         <RadialGradientBrush Center="0.8,0.1" GradientOrigin="0.8,0.1" RadiusX="0.6" RadiusY="0.5">
@@ -224,10 +223,23 @@
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- Chỗ đặt thanh menu khi chọn Trái / Phải / Dưới (Trên: nằm trong thanh tiêu đề) -->
+                <Border x:Name="NavSlotLeft" Grid.Row="1" Grid.Column="0" VerticalAlignment="Center" Margin="16,12,0,28"/>
+                <Border x:Name="NavSlotRight" Grid.Row="1" Grid.Column="2" VerticalAlignment="Center" Margin="0,12,16,28"/>
+                <Border x:Name="NavSlotBottom" Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="3"
+                        HorizontalAlignment="Center" Margin="0,0,0,16"/>
 
                 <!-- ===== Thanh tiêu đề + menu ===== -->
-                <Grid Grid.Row="0" Margin="16,12,16,0" Background="Transparent" MouseLeftButtonDown="TitleBar_MouseDown">
+                <Grid x:Name="TitleBarGrid" Grid.Row="0" Grid.ColumnSpan="3" Margin="16,12,16,0" Background="Transparent"
+                      MouseLeftButtonDown="TitleBar_MouseDown">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
@@ -247,7 +259,7 @@
                     </StackPanel>
 
                     <!-- Menu dạng pill với thanh vàng trượt -->
-                    <c:LiquidGlassNavigation Grid.Column="1" HorizontalAlignment="Center" Padding="4">
+                    <c:LiquidGlassNavigation x:Name="NavBar" Grid.Column="1" HorizontalAlignment="Center" Padding="4">
                         <Grid x:Name="NavHost">
                             <!-- Giọt kính vàng: tán sắc ở mép, kéo dãn như chất lỏng khi chuyển mục -->
                             <Border x:Name="NavIndicator" Width="0" Opacity="0" CornerRadius="18"
@@ -264,7 +276,7 @@
                                     <Border CornerRadius="18" IsHitTestVisible="False" Background="{DynamicResource LgBubbleTint}"/>
                                 </Grid>
                             </Border>
-                            <StackPanel Orientation="Horizontal">
+                            <StackPanel x:Name="NavItems" Orientation="Horizontal">
                                 <RadioButton x:Name="NavHome" Content="Trang chủ" Tag="home" GroupName="nav"
                                              IsChecked="True" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
                                 <RadioButton x:Name="NavInstances" Content="Instance" Tag="instances" GroupName="nav"
@@ -295,7 +307,7 @@
                 </Grid>
 
                 <!-- ===== Nội dung các trang ===== -->
-                <Grid Grid.Row="1" Margin="36,12,36,28">
+                <Grid Grid.Row="1" Grid.Column="1" Margin="36,12,36,28">
 
                     <!-- ========== Trang chủ ========== -->
                     <Grid x:Name="PageHome">
@@ -355,6 +367,16 @@
                                         </DataTemplate>
                                     </ComboBox.ItemTemplate>
                                 </ComboBox>
+
+                                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                    <Button Content="Mở thư mục" Style="{StaticResource PillButton}" Padding="16,6"
+                                            FontSize="12" Command="{Binding OpenInstanceFolderCommand}"/>
+                                    <Button Content="mods" Margin="6,0,0,0" Style="{StaticResource PillButton}" Padding="14,6"
+                                            FontSize="12" Command="{Binding OpenInstanceSubFolderCommand}" CommandParameter="mods"/>
+                                    <Button Content="resourcepacks" Margin="6,0,0,0" Style="{StaticResource PillButton}"
+                                            Padding="14,6" FontSize="12"
+                                            Command="{Binding OpenInstanceSubFolderCommand}" CommandParameter="resourcepacks"/>
+                                </StackPanel>
 
                                 <Button Content="CHƠI" Margin="0,22,0,0" Style="{StaticResource PrimaryButton}"
                                         Command="{Binding PlayCommand}"/>
@@ -584,6 +606,34 @@
                                     <TextBlock Margin="6,8,0,0" FontSize="13" TextWrapping="Wrap"
                                                Foreground="{StaticResource SunBrush}" Text="{Binding ModTargetText}"/>
 
+                                    <Grid Margin="0,10,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Width="220">
+                                            <TextBlock Text="Phiên bản Minecraft (vd 1.12.2)" FontSize="12"
+                                                       Foreground="{StaticResource MutedBrush}"/>
+                                            <TextBox Margin="0,4,0,0" Style="{StaticResource PillTextBox}" MaxLength="12" Height="38"
+                                                     FontSize="13" Text="{Binding ModMcVersion, UpdateSourceTrigger=PropertyChanged}">
+                                                <TextBox.InputBindings>
+                                                    <KeyBinding Key="Return" Command="{Binding SearchModsCommand}"/>
+                                                </TextBox.InputBindings>
+                                            </TextBox>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Bottom"
+                                                    HorizontalAlignment="Right"
+                                                    Visibility="{Binding NeedsInstance, Converter={StaticResource BoolToVis}}">
+                                            <TextBlock Text="Bỏ trống = theo instance đang chọn" FontSize="12" VerticalAlignment="Center"
+                                                       Margin="0,0,14,6" Foreground="{StaticResource MutedBrush}"/>
+                                            <Button Content="Mở thư mục mods" Style="{StaticResource PillButton}" Padding="14,6" FontSize="12"
+                                                    Command="{Binding OpenInstanceSubFolderCommand}" CommandParameter="mods"/>
+                                            <Button Content="resourcepacks" Margin="6,0,0,0" Style="{StaticResource PillButton}"
+                                                    Padding="14,6" FontSize="12"
+                                                    Command="{Binding OpenInstanceSubFolderCommand}" CommandParameter="resourcepacks"/>
+                                        </StackPanel>
+                                    </Grid>
+
                                     <Grid Margin="0,12,0,0">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
@@ -704,6 +754,18 @@
                                             <TextBlock Text="{Binding ModDetail.Description}" FontSize="13" TextWrapping="Wrap"
                                                        Foreground="{StaticResource MutedBrush}"/>
 
+                                            <!-- Chọn đúng phiên bản muốn cài (ví dụ bản cho Minecraft 1.12.2) -->
+                                            <TextBlock Text="Đang tải danh sách phiên bản..." FontSize="12" Margin="0,12,0,0"
+                                                       Foreground="{StaticResource MutedBrush}"
+                                                       Visibility="{Binding IsModVersionsLoading, Converter={StaticResource BoolToVis}}"/>
+                                            <StackPanel Margin="0,12,0,0"
+                                                        Visibility="{Binding HasModVersions, Converter={StaticResource BoolToVis}}">
+                                                <TextBlock Text="Chọn phiên bản để cài" FontSize="12" Foreground="{StaticResource SunBrush}"/>
+                                                <ComboBox Margin="0,4,0,0" Style="{StaticResource PillComboBox}"
+                                                          ItemsSource="{Binding ModVersions}" DisplayMemberPath="Display"
+                                                          SelectedItem="{Binding SelectedModVersion, Mode=TwoWay}"/>
+                                            </StackPanel>
+
                                             <ItemsControl ItemsSource="{Binding ModDetail.Rows}" Margin="0,12,0,0">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate>
@@ -731,8 +793,12 @@
                                     </ScrollViewer>
 
                                     <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,14,0,0">
-                                        <Button Content="{Binding ModDetailHit.ActionText}" Style="{StaticResource PillButton}"
+                                        <Button Content="Cài bản đã chọn" Style="{StaticResource PillButton}"
                                                 Padding="22,9" FontSize="14" Foreground="{StaticResource SunBrush}"
+                                                Command="{Binding InstallSelectedModVersionCommand}"
+                                                Visibility="{Binding HasModVersions, Converter={StaticResource BoolToVis}}"/>
+                                        <Button Content="{Binding ModDetailHit.ActionText}" Margin="10,0,0,0" Style="{StaticResource PillButton}"
+                                                Padding="22,9" FontSize="14"
                                                 Command="{Binding InstallModCommand}" CommandParameter="{Binding ModDetailHit}"/>
                                         <Button Content="Mở trang web" Margin="10,0,0,0" Style="{StaticResource PillButton}"
                                                 Padding="22,9" FontSize="14"
@@ -881,6 +947,107 @@
                                             <c:LiquidGlassButton Content="Xóa ảnh nền" Margin="8,0,0,0" Padding="18,8" FontSize="13"
                                                                  Command="{Binding ClearBackgroundCommand}"/>
                                         </StackPanel>
+                                    </StackPanel>
+                                </c:LiquidGlassCard>
+
+                                <c:LiquidGlassCard Margin="0,12,0,4" Padding="18,14">
+                                    <StackPanel>
+                                        <TextBlock Text="Cá nhân hóa" FontFamily="{StaticResource HeadFont}" FontWeight="ExtraBold" FontSize="17"/>
+
+                                        <TextBlock Text="Vị trí thanh menu" Style="{StaticResource Label}"/>
+                                        <ComboBox Style="{StaticResource PillComboBox}" ItemsSource="{Binding MenuDockLabels}"
+                                                  SelectedItem="{Binding MenuDockLabel, Mode=TwoWay}"/>
+
+                                        <TextBlock Text="Màu sắc (gõ mã HEX, ví dụ #FFB703)" Style="{StaticResource Label}"/>
+                                    <Grid Margin="0,8,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="34"/>
+                                            <ColumnDefinition Width="150"/>
+                                            <ColumnDefinition Width="130"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Border Width="26" Height="26" CornerRadius="13" HorizontalAlignment="Left"
+                                                BorderThickness="1" BorderBrush="#66FFFFFF" Background="{Binding AccentSwatch}"/>
+                                        <TextBlock Grid.Column="1" Text="Màu nhấn" FontSize="13" VerticalAlignment="Center"/>
+                                        <TextBox Grid.Column="2" Style="{StaticResource PillTextBox}" MaxLength="7" Height="36" FontSize="13"
+                                                 Text="{Binding AccentHex, UpdateSourceTrigger=PropertyChanged}"/>
+                                    </Grid>
+                                    <Grid Margin="0,8,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="34"/>
+                                            <ColumnDefinition Width="150"/>
+                                            <ColumnDefinition Width="130"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Border Width="26" Height="26" CornerRadius="13" HorizontalAlignment="Left"
+                                                BorderThickness="1" BorderBrush="#66FFFFFF" Background="{Binding BaseSwatch}"/>
+                                        <TextBlock Grid.Column="1" Text="Màu nền" FontSize="13" VerticalAlignment="Center"/>
+                                        <TextBox Grid.Column="2" Style="{StaticResource PillTextBox}" MaxLength="7" Height="36" FontSize="13"
+                                                 Text="{Binding BaseHex, UpdateSourceTrigger=PropertyChanged}"/>
+                                    </Grid>
+                                    <Grid Margin="0,8,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="34"/>
+                                            <ColumnDefinition Width="150"/>
+                                            <ColumnDefinition Width="130"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Border Width="26" Height="26" CornerRadius="13" HorizontalAlignment="Left"
+                                                BorderThickness="1" BorderBrush="#66FFFFFF" Background="{Binding TextSwatch}"/>
+                                        <TextBlock Grid.Column="1" Text="Màu chữ" FontSize="13" VerticalAlignment="Center"/>
+                                        <TextBox Grid.Column="2" Style="{StaticResource PillTextBox}" MaxLength="7" Height="36" FontSize="13"
+                                                 Text="{Binding TextHex, UpdateSourceTrigger=PropertyChanged}"/>
+                                    </Grid>
+                                    <WrapPanel Margin="0,4,0,0">
+                                        <Button Content="Mặc định" Margin="0,6,6,0" Style="{StaticResource PillButton}" Padding="14,5" FontSize="12"
+                                                Command="{Binding ApplyColorPresetCommand}" CommandParameter="Mặc định"/>
+                                        <Button Content="Hồng" Margin="0,6,6,0" Style="{StaticResource PillButton}" Padding="14,5" FontSize="12"
+                                                Command="{Binding ApplyColorPresetCommand}" CommandParameter="Hồng"/>
+                                        <Button Content="Xanh biển" Margin="0,6,6,0" Style="{StaticResource PillButton}" Padding="14,5" FontSize="12"
+                                                Command="{Binding ApplyColorPresetCommand}" CommandParameter="Xanh biển"/>
+                                        <Button Content="Xanh lá" Margin="0,6,6,0" Style="{StaticResource PillButton}" Padding="14,5" FontSize="12"
+                                                Command="{Binding ApplyColorPresetCommand}" CommandParameter="Xanh lá"/>
+                                        <Button Content="Tím" Margin="0,6,6,0" Style="{StaticResource PillButton}" Padding="14,5" FontSize="12"
+                                                Command="{Binding ApplyColorPresetCommand}" CommandParameter="Tím"/>
+                                        <Button Content="Đỏ" Margin="0,6,6,0" Style="{StaticResource PillButton}" Padding="14,5" FontSize="12"
+                                                Command="{Binding ApplyColorPresetCommand}" CommandParameter="Đỏ"/>
+                                    </WrapPanel>
+                                    <TextBlock Margin="2,8,0,0" FontSize="12" TextWrapping="Wrap" Foreground="#FF9F43"
+                                               Text="{Binding ContrastWarning}"
+                                               Visibility="{Binding HasContrastWarning, Converter={StaticResource BoolToVis}}"/>
+
+                                    <Grid Margin="0,14,0,0">
+                                        <TextBlock Text="Độ sáng kính (tăng nếu thấy nút và thẻ bị tối)" FontSize="13"/>
+                                        <TextBlock HorizontalAlignment="Right" FontSize="13" Foreground="{StaticResource SunBrush}"
+                                                   Text="{Binding GlassBrightness, StringFormat='{}{0:P0}'}"/>
+                                    </Grid>
+                                    <c:LiquidGlassSlider Minimum="0" Maximum="1" Value="{Binding GlassBrightness, Mode=TwoWay}"/>
+                                    <Grid Margin="0,14,0,0">
+                                        <TextBlock Text="Độ đặc của thẻ (giảm để thấy rõ nền phía sau)" FontSize="13"/>
+                                        <TextBlock HorizontalAlignment="Right" FontSize="13" Foreground="{StaticResource SunBrush}"
+                                                   Text="{Binding CardOpacity, StringFormat='{}{0:P0}'}"/>
+                                    </Grid>
+                                    <c:LiquidGlassSlider Minimum="0.15" Maximum="1" Value="{Binding CardOpacity, Mode=TwoWay}"/>
+                                    <Grid Margin="0,14,0,0">
+                                        <TextBlock Text="Độ đặc của thanh menu" FontSize="13"/>
+                                        <TextBlock HorizontalAlignment="Right" FontSize="13" Foreground="{StaticResource SunBrush}"
+                                                   Text="{Binding MenuOpacity, StringFormat='{}{0:P0}'}"/>
+                                    </Grid>
+                                    <c:LiquidGlassSlider Minimum="0.15" Maximum="1" Value="{Binding MenuOpacity, Mode=TwoWay}"/>
+                                    <Grid Margin="0,14,0,0">
+                                        <TextBlock Text="Độ mạnh khúc xạ" FontSize="13"/>
+                                        <TextBlock HorizontalAlignment="Right" FontSize="13" Foreground="{StaticResource SunBrush}"
+                                                   Text="{Binding RefractionStrength, StringFormat='{}{0:P0}'}"/>
+                                    </Grid>
+                                    <c:LiquidGlassSlider Minimum="0" Maximum="2" Value="{Binding RefractionStrength, Mode=TwoWay}"/>
+                                    <Grid Margin="0,14,0,0">
+                                        <TextBlock Text="Độ tối phủ lên ảnh nền" FontSize="13"/>
+                                        <TextBlock HorizontalAlignment="Right" FontSize="13" Foreground="{StaticResource SunBrush}"
+                                                   Text="{Binding BackgroundDim, StringFormat='{}{0:P0}'}"/>
+                                    </Grid>
+                                    <c:LiquidGlassSlider Minimum="0" Maximum="0.9" Value="{Binding BackgroundDim, Mode=TwoWay}"/>
+
+                                        <c:LiquidGlassToggle Margin="0,16,0,0" Content="Hiệu ứng tương tác (điểm sáng theo chuột, ánh sáng chạy, kéo dãn)"
+                                                             IsChecked="{Binding FancyEffects, Mode=TwoWay}"/>
+                                        <c:LiquidGlassButton Margin="0,14,0,0" HorizontalAlignment="Left" Content="Đặt lại cá nhân hóa"
+                                                             Padding="18,8" FontSize="13" Command="{Binding ResetPersonalizationCommand}"/>
                                     </StackPanel>
                                 </c:LiquidGlassCard>
 

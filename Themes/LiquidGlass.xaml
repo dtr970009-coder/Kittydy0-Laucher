@@ -32,7 +32,7 @@
                                 Visibility="{DynamicResource LgLayerVisibility}"/>
                         <!-- điểm sáng bám theo con trỏ (tâm do GlassSurface.MoveSpot cập nhật) -->
                         <Border x:Name="Spot" CornerRadius="{TemplateBinding RenderRadius}"
-                                Opacity="{TemplateBinding HotLevel}" Visibility="{DynamicResource LgLayerVisibility}"/>
+                                Opacity="{TemplateBinding SpotLevel}" Visibility="{DynamicResource LgLayerVisibility}"/>
                         <!-- hover: viền sáng 100% + glow (độ mờ do GlassFx chạy animation) -->
                         <Border x:Name="Hot" CornerRadius="{TemplateBinding RenderRadius}" BorderThickness="1"
                                 Opacity="{TemplateBinding HotLevel}" Background="{DynamicResource LgFillHover}"
@@ -63,7 +63,8 @@
     <!-- ===== Thẻ kính cho style GlassCard cũ (ContentControl thường) ===== -->
     <ControlTemplate x:Key="LgCardTemplate" TargetType="ContentControl">
         <Grid Background="Transparent">
-            <c:GlassSurface x:Name="PART_Surface" CornerRadius="20" HasDispersion="True"/>
+            <c:GlassSurface x:Name="PART_Surface" CornerRadius="20" HasDispersion="True"
+                            Opacity="{DynamicResource CardSurfaceOpacity}"/>
             <ContentPresenter Margin="{TemplateBinding Padding}"/>
         </Grid>
     </ControlTemplate>
@@ -72,7 +73,8 @@
     <ControlTemplate x:Key="LgPanelTemplate" TargetType="{x:Type c:LiquidGlassPanel}">
         <Grid Background="Transparent">
             <c:GlassSurface x:Name="PART_Surface" CornerRadius="{TemplateBinding CornerRadius}"
-                            HasShadow="{TemplateBinding HasShadow}" HasDispersion="True"/>
+                            HasShadow="{TemplateBinding HasShadow}" HasDispersion="True"
+                            Opacity="{DynamicResource CardSurfaceOpacity}"/>
             <ContentPresenter Margin="{TemplateBinding Padding}"/>
         </Grid>
     </ControlTemplate>
@@ -218,7 +220,8 @@
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type c:LiquidGlassNavigation}">
                     <Grid>
-                        <c:GlassSurface CornerRadius="22" HasShadow="False" HasDispersion="True"/>
+                        <c:GlassSurface CornerRadius="22" HasShadow="False" HasDispersion="True"
+                                        Opacity="{DynamicResource NavSurfaceOpacity}"/>
                         <ContentPresenter Margin="{TemplateBinding Padding}"/>
                     </Grid>
                 </ControlTemplate>

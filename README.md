@@ -88,3 +88,18 @@ Tab Instance -> "Nhap modpack (.mrpack / .zip)". Launcher nhan dien loai file th
 - Ban kinh bo luon bi kep theo nua canh ngan (GlassSurface.RenderRadius) nen nut nho bo tron deu; moi lop dung chung mot ban kinh.
 - Dom sang/vet sang mac dinh chi hien khi KHONG co anh nen rieng; co anh nen thi phu mot lop lam toi nhe de chu de doc.
 - Tat khung cham cham (FocusVisualStyle) quanh nut/cong tac; van co vong focus vang khi dung ban phim.
+
+## Ca nhan hoa (Cai dat -> Ca nhan hoa)
+- Vi tri thanh menu: Tren / Duoi / Trai / Phai (Trai/Phai xep muc theo chieu doc; chi bao di chuyen theo truc doc).
+- Mau sac: Mau nhan, Mau nen, Mau chu (go ma HEX) + 6 bo mau co san; canh bao khi tuong phan chu/nen duoi 4.5:1.
+- Do sang kinh (tang neu thay nut/the bi toi), Do dac cua the, Do dac cua thanh menu, Do manh khuc xa, Do toi phu len anh nen.
+- Anh nen hien ca khi tat Liquid Glass; the o che do phang hoi trong de thay nen. Do toi anh nen chinh duoc.
+- "Hieu ung tuong tac" (diem sang theo chuot, anh sang chay, nay/keo dan khi bam va khi chuyen menu): MAC DINH TAT. Bat lai trong Cai dat.
+- "Dat lai ca nhan hoa" dua moi thu ve mac dinh. Moi thay doi ap dung ngay va duoc luu vao config.json.
+
+## Tai ve: chon dung phien ban
+- O "Phien ban Minecraft (vd 1.12.2)": loc ket qua theo phien ban do (bo trong = theo instance dang chon). Co san instance dung phien ban thi tu chon.
+- Chi tiet -> "Chon phien ban de cai" liet ke cac ban (MC, loader, ten, ngay) -> "Cai ban da chon".
+- Chua co instance dung phien ban Minecraft thi hoi tao instance moi (kem Forge/Fabric...) roi cai vao do; khong tu cai vao instance sai phien ban.
+- Modpack: chon phien ban trong Chi tiet, hoac loc Minecraft roi bam "Tai & nhap" de lay ban moi nhat hop phien ban.
+- Nut mo thu muc instance / mods / resourcepacks o Trang chu va tab Tai ve.

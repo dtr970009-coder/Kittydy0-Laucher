@@ -19,6 +19,7 @@ public sealed class PortalNewsFeed
 {
     public IReadOnlyList<PortalNewsItem> Events { get; init; } = Array.Empty<PortalNewsItem>();
     public IReadOnlyList<PortalNewsItem> Updates { get; init; } = Array.Empty<PortalNewsItem>();
+    public string StatusMessage { get; init; } = "";
 }
 
 /// <summary>
@@ -35,15 +36,34 @@ public sealed class PortalNewsService
 
     public async Task<PortalNewsFeed> LoadAsync(CancellationToken cancellationToken = default)
     {
-        var eventsTask = FetchItemsAsync("api/events", "events", isEvent: true, cancellationToken);
-        var updatesTask = FetchItemsAsync("api/updates", "updates", isEvent: false, cancellationToken);
+        var eventsTask = FetchSafelyAsync("api/events", "events", isEvent: true, cancellationToken);
+        var updatesTask = FetchSafelyAsync("api/updates", "updates", isEvent: false, cancellationToken);
         await Task.WhenAll(eventsTask, updatesTask).ConfigureAwait(false);
 
+        var events = await eventsTask.ConfigureAwait(false);
+        var updates = await updatesTask.ConfigureAwait(false);
+        var failures = new[] { events.Error, updates.Error }.Where(x => !string.IsNullOrWhiteSpace(x));
         return new PortalNewsFeed
         {
-            Events = await eventsTask.ConfigureAwait(false),
-            Updates = await updatesTask.ConfigureAwait(false)
+            Events = events.Items,
+            Updates = updates.Items,
+            StatusMessage = string.Join(" · ", failures)
         };
+    }
+
+    private static async Task<(IReadOnlyList<PortalNewsItem> Items, string? Error)> FetchSafelyAsync(
+        string endpoint, string arrayName, bool isEvent, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return (await FetchItemsAsync(endpoint, arrayName, isEvent, cancellationToken).ConfigureAwait(false), null);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidDataException or JsonException)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var label = isEvent ? "Sự kiện" : "Cập nhật";
+            return (Array.Empty<PortalNewsItem>(), label + ": " + ex.Message);
+        }
     }
 
     private static async Task<IReadOnlyList<PortalNewsItem>> FetchItemsAsync(

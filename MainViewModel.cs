@@ -45,6 +45,8 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private bool isNewsLoading;
     [ObservableProperty] private bool hasPortalEvents;
     [ObservableProperty] private bool hasPortalUpdates;
+    [ObservableProperty] private bool noPortalEvents;
+    [ObservableProperty] private bool noPortalUpdates;
     [ObservableProperty] private string newsStatus = "Đang tải sự kiện và cập nhật...";
 
     public string[] InstanceJavaLabels => Instance.JavaSourceLabels;
@@ -621,6 +623,8 @@ public partial class MainViewModel : ObservableObject
 
             HasPortalEvents = PortalEvents.Count > 0;
             HasPortalUpdates = PortalUpdates.Count > 0;
+            NoPortalEvents = !HasPortalEvents;
+            NoPortalUpdates = !HasPortalUpdates;
             NewsStatus = $"Đã đồng bộ lúc {DateTime.Now:HH:mm:ss} · {PortalEvents.Count} sự kiện · {PortalUpdates.Count} cập nhật.";
         }
         catch (Exception ex)
@@ -629,6 +633,8 @@ public partial class MainViewModel : ObservableObject
             NewsStatus = "Không kết nối được API KittyDy0. Kiểm tra mạng rồi bấm Làm mới.";
             HasPortalEvents = PortalEvents.Count > 0;
             HasPortalUpdates = PortalUpdates.Count > 0;
+            NoPortalEvents = !HasPortalEvents;
+            NoPortalUpdates = !HasPortalUpdates;
         }
         finally
         {

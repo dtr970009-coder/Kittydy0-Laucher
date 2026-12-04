@@ -403,9 +403,11 @@
                             <DockPanel>
                                 <TextBlock DockPanel.Dock="Top" Text="Instance" FontFamily="{StaticResource HeadFont}"
                                            FontWeight="ExtraBold" FontSize="22"/>
-                                <UniformGrid DockPanel.Dock="Top" Columns="3" Margin="0,12,0,12">
-                                    <Button Content="+ Mới" Style="{StaticResource PillButton}" Padding="8,8" FontSize="13"
-                                            Margin="0,0,6,0" Command="{Binding NewInstanceCommand}"/>
+                                <UniformGrid DockPanel.Dock="Top" Columns="2" Margin="0,12,0,12">
+                                    <Button Content="+ Java" Style="{StaticResource PillButton}" Padding="8,8" FontSize="13"
+                                            Margin="0,0,6,6" Command="{Binding NewInstanceCommand}"/>
+                                    <Button Content="+ Rust" Style="{StaticResource PillButton}" Padding="8,8" FontSize="13"
+                                            Margin="0,0,0,6" Command="{Binding NewSunriseInstanceCommand}"/>
                                     <Button Content="Nhân bản" Style="{StaticResource PillButton}" Padding="8,8" FontSize="13"
                                             Margin="0,0,6,0" Command="{Binding DuplicateInstanceCommand}"/>
                                     <Button Content="Xóa" Style="{StaticResource PillButton}" Padding="8,8" FontSize="13"
@@ -422,7 +424,7 @@
                                                 <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="15"
                                                            TextTrimming="CharacterEllipsis"/>
                                                 <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
-                                                    <TextBlock Text="{Binding VersionId}" FontSize="12"
+                                                    <TextBlock Text="{Binding EngineBadge}" FontSize="12"
                                                                Foreground="{StaticResource SunBrush}"/>
                                                     <TextBlock Text="{Binding InstalledText, StringFormat=' · {0}'}" FontSize="12"
                                                                Foreground="{StaticResource MutedBrush}"/>
@@ -441,7 +443,8 @@
                             <Grid>
                                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                                               Visibility="{Binding HasInstance, Converter={StaticResource BoolToVis}}">
-                                    <StackPanel Margin="0,0,12,0">
+                                    <Grid Margin="0,0,12,0">
+                                    <StackPanel Visibility="{Binding SelectedInstance.IsJava, Converter={StaticResource BoolToVis}}">
                                         <TextBlock Text="Cài đặt instance (tự động lưu)" FontFamily="{StaticResource HeadFont}"
                                                    FontWeight="ExtraBold" FontSize="22"/>
 
@@ -533,6 +536,41 @@
                                                     Padding="18,10" FontSize="13" Command="{Binding OpenInstanceFolderCommand}"/>
                                         </StackPanel>
                                     </StackPanel>
+
+                                    <StackPanel Visibility="{Binding SelectedInstance.IsSunrise, Converter={StaticResource BoolToVis}}">
+                                        <TextBlock Text="Minecraft Rust · Sunrise" FontFamily="{StaticResource HeadFont}"
+                                                   FontWeight="ExtraBold" FontSize="22"/>
+                                        <TextBlock Margin="0,8,0,14" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"
+                                                   Text="Instance này mở Sunrise Launcher — bản Minecraft Java Edition 26.3 được viết lại bằng Rust. Sunrise có thư mục hồ sơ và hệ thống đăng nhập riêng."/>
+                                        <TextBlock Text="Tên instance" Style="{StaticResource Label}"/>
+                                        <TextBox Style="{StaticResource PillTextBox}"
+                                                 Text="{Binding SelectedInstance.Name, UpdateSourceTrigger=PropertyChanged}"/>
+                                        <TextBlock Text="Phiên bản game" Style="{StaticResource Label}"/>
+                                        <TextBlock Text="Minecraft Java Edition 26.3 · Rust native" Margin="4,2,0,10"
+                                                   Foreground="{StaticResource SunBrush}" FontWeight="SemiBold"/>
+                                        <TextBlock Text="Đường dẫn Sunrise Launcher đã cài" Style="{StaticResource Label}"/>
+                                        <Grid Margin="0,4,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox Style="{StaticResource PillTextBox}"
+                                                     Text="{Binding SelectedInstance.SunriseLauncherPath, UpdateSourceTrigger=PropertyChanged}"/>
+                                            <Button Grid.Column="1" Content="Chọn EXE..." Margin="8,0,0,0"
+                                                    Style="{StaticResource PillButton}" Padding="16,10" FontSize="13"
+                                                    Command="{Binding BrowseSunriseLauncherCommand}"/>
+                                        </Grid>
+                                        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                            <Button Content="Tải / cài Sunrise" Style="{StaticResource PillButton}"
+                                                    Padding="18,10" FontSize="13"
+                                                    Command="{Binding OpenSunriseDownloadPageCommand}"/>
+                                        </StackPanel>
+                                        <TextBlock Margin="0,16,0,0" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"
+                                                   Text="Cách dùng: cài Sunrise từ trang chính thức, sau đó chọn ứng dụng sunrise-launcher.exe ở trên. Khi bấm CHƠI, KittyDy0 Launcher sẽ mở Sunrise; bạn đăng nhập tài khoản Microsoft sở hữu Minecraft Java Edition và bấm Play trong Sunrise."/>
+                                        <TextBlock Margin="0,10,0,0" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"
+                                                   Text="Lưu ý: Sunrise hiện nhắm tới Minecraft 26.3 và không chạy trực tiếp mod Java Fabric / Forge / NeoForge dạng .jar. Các mod tương thích Sunrise dùng hệ thống riêng của dự án."/>
+                                    </StackPanel>
+                                    </Grid>
                                 </ScrollViewer>
 
                                 <TextBlock Text="Chưa có instance nào. Bấm &quot;+ Mới&quot; để tạo."
@@ -903,14 +941,74 @@
                         </DockPanel>
                     </ContentControl>
 
-                    <!-- ========== Tin tức ========== -->
+                    <!-- ========== Tin tức: sự kiện + cập nhật từ KittyDy0 Portal API ========== -->
                     <ContentControl x:Name="PageNews" Style="{StaticResource GlassCard}" Visibility="Collapsed"
-                                    VerticalAlignment="Top">
-                        <StackPanel>
-                            <TextBlock Text="Tin tức" FontFamily="{StaticResource HeadFont}" FontWeight="ExtraBold" FontSize="26"/>
-                            <TextBlock Margin="0,8,0,0" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
-                                       Text="Sự kiện và thông báo của server sẽ hiển thị ở đây."/>
-                        </StackPanel>
+                                    Padding="22,18,12,18" VerticalAlignment="Stretch">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel Margin="0,0,12,0">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Tin tức KittyDy0" FontFamily="{StaticResource HeadFont}"
+                                               FontWeight="ExtraBold" FontSize="26" VerticalAlignment="Center"/>
+                                    <Button Grid.Column="1" Content="Làm mới" Style="{StaticResource PillButton}"
+                                            Padding="18,9" FontSize="13" Command="{Binding RefreshNewsCommand}"/>
+                                </Grid>
+                                <TextBlock Margin="0,8,0,18" Foreground="{StaticResource MutedBrush}"
+                                           TextWrapping="Wrap" Text="{Binding NewsStatus}"/>
+
+                                <TextBlock Text="SỰ KIỆN" FontFamily="{StaticResource HeadFont}"
+                                           FontWeight="ExtraBold" FontSize="18" Margin="0,0,0,8"/>
+                                <ItemsControl ItemsSource="{Binding PortalEvents}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border CornerRadius="14" Background="{DynamicResource LgBubbleTint}"
+                                                    Padding="16,13" Margin="0,0,0,10">
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Title}" FontWeight="Bold" FontSize="16"
+                                                               TextWrapping="Wrap"/>
+                                                    <TextBlock Text="{Binding DateLabel}" Margin="0,4,0,8"
+                                                               FontSize="12" Foreground="{StaticResource SunBrush}"/>
+                                                    <TextBlock Text="{Binding Body}" TextWrapping="Wrap"
+                                                               Foreground="{StaticResource MutedBrush}"/>
+                                                    <TextBlock Text="{Binding Reward}" Margin="0,8,0,0"
+                                                               TextWrapping="Wrap" FontWeight="SemiBold"/>
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <TextBlock Text="CHƯA CÓ SỰ KIỆN CÔNG KHAI" Margin="0,0,0,18"
+                                           FontSize="11" Foreground="{StaticResource MutedBrush}"
+                                           Visibility="{Binding HasPortalEvents, Converter={StaticResource BoolToVis}, ConverterParameter=Invert}"/>
+
+                                <TextBlock Text="CẬP NHẬT" FontFamily="{StaticResource HeadFont}"
+                                           FontWeight="ExtraBold" FontSize="18" Margin="0,8,0,8"/>
+                                <ItemsControl ItemsSource="{Binding PortalUpdates}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border CornerRadius="14" Background="{DynamicResource LgBubbleTint}"
+                                                    Padding="16,13" Margin="0,0,0,10">
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Title}" FontWeight="Bold" FontSize="16"
+                                                               TextWrapping="Wrap"/>
+                                                    <TextBlock Text="{Binding DateLabel}" Margin="0,4,0,8"
+                                                               FontSize="12" Foreground="{StaticResource SunBrush}"/>
+                                                    <TextBlock Text="{Binding Body}" TextWrapping="Wrap"
+                                                               Foreground="{StaticResource MutedBrush}"/>
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Text="CHƯA CÓ BẢN CẬP NHẬT CÔNG KHAI" Margin="0,0,0,10"
+                                           FontSize="11" Foreground="{StaticResource MutedBrush}"
+                                           Visibility="{Binding HasPortalUpdates, Converter={StaticResource BoolToVis}, ConverterParameter=Invert}"/>
+                            </StackPanel>
+                        </ScrollViewer>
                     </ContentControl>
 
                     <!-- ========== Cài đặt chung ========== -->

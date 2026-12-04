@@ -1,11 +1,12 @@
-# KittyDy0 Launcher
+# KittyDy0 Launcher 5.2.2
 
-## Sunrise portable tích hợp
-- Tab Instance -> `+ Rust` -> `Tải Sunrise vào KittyDy0` tải bản ZIP Windows x64 chính thức từ `sunrise-org/sunrise-launcher`.
-- Không chạy `setup.exe`, không tạo Apps & Features entry, shortcut riêng hoặc yêu cầu quyền Admin. Engine được giải nén vào `%AppData%\KittyDy0Launcher\sunrise-runtime`.
-- Tệp ZIP được đối chiếu SHA-256 với `SHA256SUMS` của bản phát hành trước khi giải nén; việc giải nén từ chối đường dẫn thoát thư mục và symbolic link.
-- Bản portable vẫn là binary nguyên bản của Sunrise và được chạy bằng CLI chính thức; game data và tài khoản Sunrise được Sunrise tự quản lý trong thư mục dữ liệu riêng của nó.
-- Tích hợp engine của KittyDy0 dựa trên Sunrise và là bản không chính thức, không liên kết hoặc được bảo trợ bởi sunrise-org. Xem `THIRD_PARTY_NOTICES.md` và giấy phép gốc: https://github.com/sunrise-org/sunrise-launcher/blob/main/LICENSE.
+## Minecraft Rust (Sunrise) — one-click
+- Tab Instance -> `+ Rust` -> `TẢI & CHƠI MINECRAFT RUST`.
+- KittyDy0 tự tải ZIP portable Windows x64 mới nhất, kiểm tra SHA-256, giải nén an toàn, chọn Stable mới nhất, cài build và chuẩn bị tài nguyên.
+- Lần đầu cần xác nhận tài khoản Microsoft sở hữu Minecraft: Java Edition. KittyDy0 tự mở trang xác nhận, sao chép mã vào clipboard và tự tiếp tục sau khi đăng nhập; người dùng không phải mở cửa sổ Sunrise riêng.
+- Các lần sau dùng lại engine, profile và build đã chuẩn bị. Mỗi instance KittyDy0 có một profile Sunrise riêng.
+- Engine được lưu vào `%AppData%\KittyDy0Launcher\sunrise-runtime`; không chạy `setup.exe`, không tạo Apps & Features entry hoặc shortcut Sunrise riêng, không cần quyền Admin.
+- Sunrise Launcher và game vẫn là binary nguyên bản, không bị sửa đổi. KittyDy0 là tích hợp không chính thức. Xem `THIRD_PARTY_NOTICES.md` và giấy phép gốc.
 
 ## Tao Setup.exe
 Giai nen zip vao mot thu muc TRONG, roi nhap dup TAO-SETUP.bat.

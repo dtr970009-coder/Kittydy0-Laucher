@@ -47,6 +47,7 @@ public static class InstanceStore
             VersionId = src.VersionId,
             Engine = src.Engine,
             SunriseLauncherPath = src.SunriseLauncherPath,
+            SunriseBuildTag = src.SunriseBuildTag,
             RamMb = src.RamMb,
             JavaSource = src.JavaSource,
             JavaPath = src.JavaPath,
@@ -57,6 +58,8 @@ public static class InstanceStore
             LaunchId = src.LaunchId,
             Created = DateTime.Now
         };
+        if (copy.IsSunrise)
+            copy.SunriseProfileName = $"KittyDy0-{copy.Id}"; // Bản sao có profile Sunrise độc lập.
         Save(copy);
         if (Directory.Exists(src.GameDir)) CopyDir(src.GameDir, copy.GameDir);
         return copy;

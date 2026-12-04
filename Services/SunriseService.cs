@@ -148,15 +148,15 @@ public sealed class SunriseService
         await EnsureProfileAsync(launcherPath, profileName, log, ct).ConfigureAwait(false);
 
         log?.Invoke($"Đang tải và cài build Sunrise {tag}...");
-        await RunCliAsync(launcherPath, ct, "--json", "install", tag, log).ConfigureAwait(false);
+        await RunCliLoggedAsync(launcherPath, ct, log, "--json", "install", tag).ConfigureAwait(false);
 
         // Build mới thường chưa có tài nguyên đã chuẩn bị. Lệnh prepare chính thức tải các
         // tệp cần thiết từ Mojang cho tài khoản Minecraft Java Edition đã đăng nhập.
         log?.Invoke("Đang chuẩn bị tài nguyên Minecraft cho build đã chọn...");
-        await RunCliAsync(launcherPath, ct, "prepare", "--download", "--version", tag, log).ConfigureAwait(false);
+        await RunCliLoggedAsync(launcherPath, ct, log, "prepare", "--download", "--version", tag).ConfigureAwait(false);
 
         log?.Invoke($"Đang ghim build {tag} vào profile {profileName}...");
-        await RunCliAsync(launcherPath, ct, "--json", "switch", tag, "--profile", profileName, log)
+        await RunCliLoggedAsync(launcherPath, ct, log, "--json", "switch", tag, "--profile", profileName)
             .ConfigureAwait(false);
     }
 
@@ -178,14 +178,22 @@ public sealed class SunriseService
         }
 
         log?.Invoke($"Đang tạo profile Sunrise riêng: {profileName}...");
-        await RunCliAsync(launcherPath, ct, "--json", "instance", "create", profileName, log)
+        await RunCliLoggedAsync(launcherPath, ct, log, "--json", "instance", "create", profileName)
             .ConfigureAwait(false);
     }
 
-    public Process StartGame(string launcherPath, string profileName)
+    public Process StartGame(string launcherPath, string profileName, Action<string>? log)
     {
-        var process = StartCli(launcherPath, new[] { "play", "--instance", profileName });
-        process.EnableRaisingEvents = true;
+        var info = CreateCliStartInfo(launcherPath, new[] { "play", "--instance", profileName });
+        var process = new Process { StartInfo = info, EnableRaisingEvents = true };
+        if (log != null)
+        {
+            process.OutputDataReceived += (_, e) => { if (e.Data != null) log("[Sunrise] " + e.Data); };
+            process.ErrorDataReceived += (_, e) => { if (e.Data != null) log("[Sunrise] " + e.Data); };
+        }
+        if (!process.Start()) throw new InvalidOperationException("Windows không khởi chạy được Sunrise game.");
+        process.BeginOutputReadLine();
+        process.BeginErrorReadLine();
         return process;
     }
 
@@ -207,14 +215,14 @@ public sealed class SunriseService
         return "Stable";
     }
 
-    private static async Task<string> RunCliAsync(
+    private static Task<string> RunCliAsync(
         string launcherPath, CancellationToken ct, params string[] args)
-        => await RunCliAsync(launcherPath, ct, args, null).ConfigureAwait(false);
+        => RunCliLoggedAsync(launcherPath, ct, null, args);
 
-    private static async Task<string> RunCliAsync(
-        string launcherPath, CancellationToken ct, string[] args, Action<string>? log)
+    private static async Task<string> RunCliLoggedAsync(
+        string launcherPath, CancellationToken ct, Action<string>? log, params string[] args)
     {
-        using var process = StartCli(launcherPath, new[] { "--json" }.Concat(args).ToArray());
+        using var process = StartCli(launcherPath, args);
         var stdoutTask = process.StandardOutput.ReadToEndAsync();
         var stderrTask = process.StandardError.ReadToEndAsync();
         using var registration = ct.Register(() =>
@@ -233,6 +241,13 @@ public sealed class SunriseService
 
     private static Process StartCli(string launcherPath, IEnumerable<string> args)
     {
+        var process = new Process { StartInfo = CreateCliStartInfo(launcherPath, args) };
+        if (!process.Start()) throw new InvalidOperationException("Windows không khởi chạy được Sunrise CLI.");
+        return process;
+    }
+
+    private static ProcessStartInfo CreateCliStartInfo(string launcherPath, IEnumerable<string> args)
+    {
         var info = new ProcessStartInfo
         {
             FileName = launcherPath,
@@ -243,7 +258,7 @@ public sealed class SunriseService
             RedirectStandardError = true
         };
         foreach (var arg in args) info.ArgumentList.Add(arg);
-        return Process.Start(info) ?? throw new InvalidOperationException("Windows không khởi chạy được Sunrise CLI.");
+        return info;
     }
 
     private static string FormatProcessError(int exitCode, string stdout, string stderr)

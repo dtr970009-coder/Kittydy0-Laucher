@@ -541,7 +541,7 @@
                                         <TextBlock Text="Minecraft Rust · Sunrise" FontFamily="{StaticResource HeadFont}"
                                                    FontWeight="ExtraBold" FontSize="22"/>
                                         <TextBlock Margin="0,8,0,14" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"
-                                                   Text="Quản lý build Minecraft 26.3 viết bằng Rust ngay trong KittyDy0 Launcher. Danh sách build được lấy từ CLI của Sunrise Launcher chính thức; mỗi instance KittyDy0 có một profile Sunrise riêng."/>
+                                                   Text="Quản lý build Minecraft 26.3 viết bằng Rust ngay trong KittyDy0 Launcher. Sunrise được tải ở dạng portable vào thư mục dữ liệu KittyDy0, không chạy bộ cài riêng; mỗi instance có một profile Sunrise riêng."/>
                                         <TextBlock Text="Tên instance" Style="{StaticResource Label}"/>
                                         <TextBox Style="{StaticResource PillTextBox}"
                                                  Text="{Binding SelectedInstance.Name, UpdateSourceTrigger=PropertyChanged}"/>
@@ -553,7 +553,7 @@
                                         </Border>
 
                                         <WrapPanel Margin="0,2,0,12">
-                                            <Button Content="Cài Sunrise Launcher" Style="{StaticResource PillButton}"
+                                            <Button Content="Tải Sunrise vào KittyDy0" Style="{StaticResource PillButton}"
                                                     Padding="16,9" FontSize="13" Margin="0,0,8,6"
                                                     Command="{Binding InstallSunriseLauncherCommand}"/>
                                             <Button Content="Mở / đăng nhập Sunrise" Style="{StaticResource PillButton}"
@@ -589,11 +589,11 @@
                                         </WrapPanel>
 
                                         <TextBlock Margin="0,12,0,0" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"
-                                                   Text="Lần đầu cần mở Sunrise và đăng nhập tài khoản Microsoft sở hữu Minecraft Java Edition. Sau đó chọn Stable, Nightly hoặc Dev, cài build, rồi bấm Chạy Minecraft Rust. Sunrise tự tải, xác minh và chuẩn bị game."/>
+                                                   Text="Bấm Tải Sunrise vào KittyDy0 để tải bản portable chính thức (không cài vào Windows). Sau đó mở Sunrise, đăng nhập tài khoản Microsoft sở hữu Minecraft Java Edition, chọn Stable / Nightly / Dev và tải build ngay tại đây."/>
                                         <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"
                                                    Text="Instance Java và Sunrise tách biệt. Fabric / Forge / NeoForge .jar không chạy trong Sunrise; Sunrise sử dụng hệ thống mod native riêng."/>
                                         <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"
-                                                   Text="Nguồn: github.com/sunrise-org/sunrise và github.com/sunrise-org/sunrise-launcher. Build không hỗ trợ Windows x64 sẽ không xuất hiện trong danh sách."/>
+                                                   Text="KittyDy0 tích hợp không chính thức với Sunrise, không thuộc hoặc được bảo trợ bởi sunrise-org. Mã nguồn và giấy phép: github.com/sunrise-org/sunrise-launcher. Build không hỗ trợ Windows x64 sẽ không xuất hiện."/>
                                     </StackPanel>
                                     </Grid>
                                 </ScrollViewer>

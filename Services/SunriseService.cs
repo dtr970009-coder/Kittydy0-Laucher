@@ -359,7 +359,7 @@ public sealed class SunriseService
 
             if (codeShown || onVerificationCode == null) continue;
             var match = Regex.Match(line,
-                @"open\\s+(?<url>https?://\\S+)\\s+and enter the code\\s+(?<code>[A-Za-z0-9-]+)",
+                @"open\s+(?<url>https?://\S+)\s+and enter the code\s+(?<code>[A-Za-z0-9-]+)",
                 RegexOptions.IgnoreCase);
             if (!match.Success) continue;
 

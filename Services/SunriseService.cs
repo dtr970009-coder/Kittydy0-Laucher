@@ -182,6 +182,19 @@ public sealed class SunriseService
             .ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Makes sure the profile exists and is pinned to its build. Used on Play as well so
+    /// duplicated KittyDy0 instances get a genuinely separate Sunrise profile.
+    /// </summary>
+    public async Task SelectInstalledBuildForProfileAsync(
+        string launcherPath, string tag, string profileName, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(tag)) throw new ArgumentException("Chưa chọn build Sunrise.", nameof(tag));
+        await EnsureProfileAsync(launcherPath, profileName, null, ct).ConfigureAwait(false);
+        await RunCliAsync(launcherPath, ct, "--json", "switch", tag, "--profile", profileName)
+            .ConfigureAwait(false);
+    }
+
     public Process StartGame(string launcherPath, string profileName, Action<string>? log)
     {
         var info = CreateCliStartInfo(launcherPath, new[] { "play", "--instance", profileName });
@@ -319,11 +332,15 @@ public sealed class SunriseService
 
     private static bool TryBool(JsonElement row, string name, out bool value)
     {
-        value = row.ValueKind == JsonValueKind.Object &&
-                row.TryGetProperty(name, out var property) &&
-                property.ValueKind == JsonValueKind.True;
-        return row.ValueKind == JsonValueKind.Object &&
-               row.TryGetProperty(name, out property) &&
-               property.ValueKind is JsonValueKind.True or JsonValueKind.False;
+        value = false;
+        if (row.ValueKind != JsonValueKind.Object || !row.TryGetProperty(name, out var property))
+            return false;
+
+        if (property.ValueKind == JsonValueKind.True)
+        {
+            value = true;
+            return true;
+        }
+        return property.ValueKind == JsonValueKind.False;
     }
 }

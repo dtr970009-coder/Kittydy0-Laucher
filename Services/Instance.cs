@@ -86,7 +86,7 @@ public partial class Instance : ObservableObject
         ? "Rust · " + (string.IsNullOrWhiteSpace(SunriseBuildTag) ? "Sunrise" : SunriseBuildTag)
         : VersionId;
     [JsonIgnore] public string InstalledText => IsSunrise
-        ? (File.Exists(SunriseLauncherPath) ? "Sunrise" : "Chưa cài")
+        ? (File.Exists(SunriseLauncherPath) ? "Đã cài Sunrise" : "Chưa cài")
         : (IsInstalled ? "Đã tải" : "Chưa tải");
     [JsonIgnore] public string Dir => Path.Combine(AppPaths.Instances, Id);
     [JsonIgnore] public string GameDir => Path.Combine(Dir, "minecraft");

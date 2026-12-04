@@ -52,7 +52,7 @@ public partial class MainViewModel : ObservableObject
     partial void OnIsSunriseLauncherInstalledChanged(bool value) =>
         InstallSunriseBuildCommand.NotifyCanExecuteChanged();
 
-    [ObservableProperty] private string sunriseStatus = "Sunrise dùng launcher chính thức và các build phát hành từ sunrise-org.";
+    [ObservableProperty] private string sunriseStatus = "Sunrise sẽ được tải ở dạng portable vào thư mục KittyDy0, không cần cài đặt riêng.";
     [ObservableProperty] private string selectedSunriseChannel = "Tất cả";
     [ObservableProperty] private SunriseBuildOption? selectedSunriseBuild;
 
@@ -800,7 +800,7 @@ public partial class MainViewModel : ObservableObject
         InstanceStore.Save(inst);
         AddInstance(inst);
         SelectedInstance = inst;
-        StatusText = "Đã tạo instance Minecraft Rust. Cài Sunrise Launcher, đăng nhập Microsoft rồi chọn build Stable/Nightly/Dev.";
+        StatusText = "Đã tạo instance Minecraft Rust. Tải Sunrise portable vào KittyDy0, đăng nhập Microsoft rồi chọn build Stable/Nightly/Dev.";
     }
 
     [RelayCommand]
@@ -812,8 +812,8 @@ public partial class MainViewModel : ObservableObject
         _cts = new CancellationTokenSource();
         try
         {
-            SunriseStatus = "Đang tải Sunrise Launcher chính thức...";
-            var path = await _sunriseService.InstallOfficialLauncherAsync(AppendLog, _cts.Token);
+            SunriseStatus = "Đang tải Sunrise portable vào thư mục KittyDy0...";
+            var path = await _sunriseService.DownloadPortableLauncherAsync(AppendLog, _cts.Token);
             IsSunriseLauncherInstalled = true;
             if (SelectedInstance?.IsSunrise == true)
             {
@@ -821,19 +821,20 @@ public partial class MainViewModel : ObservableObject
                 FlushSave();
                 await RefreshSunriseBuildsCoreAsync(SelectedInstance, _cts.Token);
             }
-            StatusText = "Đã cài Sunrise Launcher chính thức. Hãy mở Sunrise để đăng nhập tài khoản Microsoft sở hữu Minecraft Java Edition.";
-            SunriseStatus = "Đã cài Sunrise Launcher. Đăng nhập trong Sunrise trước khi cài build game.";
+            StatusText = "Đã tải Sunrise portable. Không có bộ cài riêng trong Windows; đang mở để bạn đăng nhập Microsoft.";
+            SunriseStatus = "Sunrise portable đã sẵn sàng trong thư mục KittyDy0. Đăng nhập Microsoft sở hữu Minecraft Java Edition để tải build.";
+            _sunriseService.OpenOfficialLauncher(path);
             Progress = 100;
         }
         catch (OperationCanceledException)
         {
-            StatusText = "Đã hủy cài Sunrise Launcher.";
+            StatusText = "Đã hủy tải Sunrise portable.";
         }
         catch (Exception ex)
         {
             AppendLog("Cài Sunrise Launcher thất bại: " + ex);
-            StatusText = "Không cài được Sunrise Launcher: " + ex.Message;
-            SunriseStatus = "Cài Sunrise Launcher thất bại. Xem tab Nhật ký.";
+            StatusText = "Không tải được Sunrise portable: " + ex.Message;
+            SunriseStatus = "Tải Sunrise portable thất bại. Xem tab Nhật ký.";
         }
         finally
         {
@@ -851,7 +852,7 @@ public partial class MainViewModel : ObservableObject
         if (path == null)
         {
             IsSunriseLauncherInstalled = false;
-            StatusText = "Chưa cài Sunrise Launcher. Bấm Cài Sunrise Launcher trước.";
+            StatusText = "Chưa có Sunrise portable. Bấm Tải Sunrise vào KittyDy0 trước.";
             return;
         }
 
@@ -891,7 +892,7 @@ public partial class MainViewModel : ObservableObject
             SunriseBuilds.Clear();
             FilteredSunriseBuilds.Clear();
             SelectedSunriseBuild = null;
-            SunriseStatus = "Chưa cài Sunrise Launcher. Cài xong, launcher sẽ lấy danh sách build trực tiếp từ Sunrise.";
+            SunriseStatus = "Chưa có engine Sunrise portable. Bấm Tải Sunrise vào KittyDy0 một lần để tiếp tục.";
             return;
         }
 
@@ -963,7 +964,7 @@ public partial class MainViewModel : ObservableObject
         if (path == null)
         {
             IsSunriseLauncherInstalled = false;
-            StatusText = "Chưa cài Sunrise Launcher. Cài launcher chính thức trước.";
+            StatusText = "Chưa có Sunrise portable. Bấm Tải Sunrise vào KittyDy0 trước.";
             return;
         }
 
@@ -1168,7 +1169,7 @@ public partial class MainViewModel : ObservableObject
         if (launcherPath == null)
         {
             IsSunriseLauncherInstalled = false;
-            StatusText = "Chưa cài Sunrise Launcher chính thức. Mở instance Rust và bấm Cài Sunrise Launcher.";
+            StatusText = "Chưa có Sunrise portable. Mở instance Rust và bấm Tải Sunrise vào KittyDy0.";
             return;
         }
         if (string.IsNullOrWhiteSpace(inst.SunriseBuildTag))

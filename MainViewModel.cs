@@ -832,7 +832,7 @@ public partial class MainViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            AppendLog("Cài Sunrise Launcher thất bại: " + ex);
+            AppendLog("Tải Sunrise portable thất bại: " + ex);
             StatusText = "Không tải được Sunrise portable: " + ex.Message;
             SunriseStatus = "Tải Sunrise portable thất bại. Xem tab Nhật ký.";
         }

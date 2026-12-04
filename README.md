@@ -103,3 +103,13 @@ Tab Instance -> "Nhap modpack (.mrpack / .zip)". Launcher nhan dien loai file th
 - Chua co instance dung phien ban Minecraft thi hoi tao instance moi (kem Forge/Fabric...) roi cai vao do; khong tu cai vao instance sai phien ban.
 - Modpack: chon phien ban trong Chi tiet, hoac loc Minecraft roi bam "Tai & nhap" de lay ban moi nhat hop phien ban.
 - Nut mo thu muc instance / mods / resourcepacks o Trang chu va tab Tai ve.
+
+
+## Tin tức KittyDy0 và Minecraft Rust (Sunrise)
+
+- Tab **Tin tức** đọc hai API công khai `GET https://kittydy0.online/api/events` và `GET https://kittydy0.online/api/updates`. Launcher chỉ đọc, không gọi các API tạo/xóa bài đã bị tắt trên website.
+- Nội dung chỉ dành cho `all` được hiển thị; bài giới hạn theo rank không hiện trong launcher vì launcher không đăng nhập phiên KittyDy0 Portal.
+- Tab **Instance** có nút **+ Rust** để tạo instance Sunrise riêng. Instance lưu đường dẫn ứng dụng Sunrise Launcher; chọn file `sunrise-launcher.exe` đã cài trong phần cấu hình instance. Bấm **CHƠI** sẽ mở launcher Sunrise, còn đăng nhập Microsoft và tải/chuẩn bị game do Sunrise tự xử lý.
+- Sunrise là Minecraft: Java Edition 26.3 viết lại bằng Rust, không phải mod Java. Cần tài khoản Microsoft sở hữu Minecraft: Java Edition. Mod Java Fabric/Forge/NeoForge dạng `.jar` không chạy trực tiếp trong Sunrise; dùng hệ mod tương thích Sunrise.
+- Tải và xem hướng dẫn chính thức: https://playsunrise.net/download · https://playsunrise.net/docs/install
+

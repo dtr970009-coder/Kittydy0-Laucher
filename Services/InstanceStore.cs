@@ -45,6 +45,8 @@ public static class InstanceStore
         {
             Name = src.Name + " (bản sao)",
             VersionId = src.VersionId,
+            Engine = src.Engine,
+            SunriseLauncherPath = src.SunriseLauncherPath,
             RamMb = src.RamMb,
             JavaSource = src.JavaSource,
             JavaPath = src.JavaPath,

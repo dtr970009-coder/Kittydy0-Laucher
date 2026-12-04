@@ -33,6 +33,8 @@ public partial class MainViewModel : ObservableObject
     private readonly MicrosoftAuth? _ms;
     private readonly ElyByAuth _ely = new();
     private readonly PortalNewsService _newsService = new();
+    private readonly SunriseService _sunriseService = new();
+    private int _sunriseBuildLoadStamp;
 
     /// <summary>true = game vừa chạy, false = game đã thoát.</summary>
     public event Action<bool>? GameStateChanged;
@@ -41,6 +43,15 @@ public partial class MainViewModel : ObservableObject
     public ObservableCollection<string> Versions { get; } = new();
     public ObservableCollection<PortalNewsItem> PortalEvents { get; } = new();
     public ObservableCollection<PortalNewsItem> PortalUpdates { get; } = new();
+    public ObservableCollection<SunriseBuildOption> SunriseBuilds { get; } = new();
+    public ObservableCollection<SunriseBuildOption> FilteredSunriseBuilds { get; } = new();
+
+    public string[] SunriseChannelLabels { get; } = { "Tất cả", "Stable", "Nightly", "Dev" };
+
+    [ObservableProperty] private bool isSunriseLauncherInstalled;
+    [ObservableProperty] private string sunriseStatus = "Sunrise dùng launcher chính thức và các build phát hành từ sunrise-org.";
+    [ObservableProperty] private string selectedSunriseChannel = "Tất cả";
+    [ObservableProperty] private SunriseBuildOption? selectedSunriseBuild;
 
     [ObservableProperty] private bool isNewsLoading;
     [ObservableProperty] private bool hasPortalEvents;
@@ -406,6 +417,7 @@ public partial class MainViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(InstallLoaderCommand))]
     [NotifyCanExecuteChangedFor(nameof(InstallModCommand))]
     [NotifyCanExecuteChangedFor(nameof(InstallSelectedModVersionCommand))]
+    [NotifyCanExecuteChangedFor(nameof(InstallSunriseBuildCommand))]
     private bool isBusy;
 
     [ObservableProperty]
@@ -416,6 +428,7 @@ public partial class MainViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(InstallLoaderCommand))]
     [NotifyCanExecuteChangedFor(nameof(InstallModCommand))]
     [NotifyCanExecuteChangedFor(nameof(InstallSelectedModVersionCommand))]
+    [NotifyCanExecuteChangedFor(nameof(InstallSunriseBuildCommand))]
     private bool isGameRunning;
 
     [ObservableProperty] private double progress;
@@ -691,6 +704,8 @@ public partial class MainViewModel : ObservableObject
 
     private void AddInstance(Instance inst)
     {
+        if (inst.IsSunrise && SunriseService.FindLauncher(inst.SunriseLauncherPath) is { } sunrisePath)
+            inst.SunriseLauncherPath = sunrisePath;
         inst.IsInstalled = inst.IsSunrise ? File.Exists(inst.SunriseLauncherPath) : VersionCatalog.IsInstalled(inst.VersionId);
         inst.PropertyChanged += OnInstanceChanged;
         Instances.Add(inst);
@@ -769,47 +784,224 @@ public partial class MainViewModel : ObservableObject
             Name = $"Minecraft Rust {Instances.Count(x => x.IsSunrise) + 1}",
             Engine = "sunrise",
             VersionId = "26.3",
-            RamMb = _config.DefaultRamMb
+            RamMb = _config.DefaultRamMb,
+            SunriseLauncherPath = SunriseService.FindLauncher() ?? ""
         };
+        inst.SunriseProfileName = $"KittyDy0-{inst.Id}";
         InstanceStore.Save(inst);
         AddInstance(inst);
         SelectedInstance = inst;
-        StatusText = "Đã tạo instance Sunrise (Rust). Hãy liên kết ứng dụng Sunrise Launcher trong phần cài đặt instance.";
+        StatusText = "Đã tạo instance Minecraft Rust. Cài Sunrise Launcher, đăng nhập Microsoft rồi chọn build Stable/Nightly/Dev.";
     }
 
     [RelayCommand]
-    private void BrowseSunriseLauncher()
+    private async Task InstallSunriseLauncherAsync()
     {
-        var inst = SelectedInstance;
-        if (inst == null || !inst.IsSunrise)
-        {
-            StatusText = "Hãy chọn một instance Rust (Sunrise) trước.";
-            return;
-        }
-
-        var dialog = new OpenFileDialog
-        {
-            Title = "Chọn ứng dụng Sunrise Launcher đã cài",
-            Filter = "Sunrise Launcher (sunrise-launcher.exe)|sunrise-launcher.exe|Ứng dụng Windows (*.exe)|*.exe|Tất cả file (*.*)|*.*",
-            CheckFileExists = true
-        };
-        if (dialog.ShowDialog() == true)
-        {
-            inst.SunriseLauncherPath = dialog.FileName;
-            StatusText = "Đã liên kết Sunrise Launcher với instance này.";
-        }
-    }
-
-    [RelayCommand]
-    private void OpenSunriseDownloadPage()
-    {
+        if (IsBusy || IsGameRunning) return;
+        IsBusy = true;
+        Progress = 0;
+        _cts = new CancellationTokenSource();
         try
         {
-            Process.Start(new ProcessStartInfo("https://playsunrise.net/download") { UseShellExecute = true });
+            SunriseStatus = "Đang tải Sunrise Launcher chính thức...";
+            var path = await _sunriseService.InstallOfficialLauncherAsync(AppendLog, _cts.Token);
+            IsSunriseLauncherInstalled = true;
+            if (SelectedInstance?.IsSunrise == true)
+            {
+                SelectedInstance.SunriseLauncherPath = path;
+                FlushSave();
+                await RefreshSunriseBuildsCoreAsync(SelectedInstance, _cts.Token);
+            }
+            StatusText = "Đã cài Sunrise Launcher chính thức. Hãy mở Sunrise để đăng nhập tài khoản Microsoft sở hữu Minecraft Java Edition.";
+            SunriseStatus = "Đã cài Sunrise Launcher. Đăng nhập trong Sunrise trước khi cài build game.";
+            Progress = 100;
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText = "Đã hủy cài Sunrise Launcher.";
         }
         catch (Exception ex)
         {
-            StatusText = "Không mở được trang tải Sunrise: " + ex.Message;
+            AppendLog("Cài Sunrise Launcher thất bại: " + ex);
+            StatusText = "Không cài được Sunrise Launcher: " + ex.Message;
+            SunriseStatus = "Cài Sunrise Launcher thất bại. Xem tab Nhật ký.";
+        }
+        finally
+        {
+            IsBusy = false;
+            _cts?.Dispose();
+            _cts = null;
+        }
+    }
+
+    [RelayCommand]
+    private void OpenSunriseLauncher()
+    {
+        var inst = SelectedInstance;
+        var path = SunriseService.FindLauncher(inst?.SunriseLauncherPath);
+        if (path == null)
+        {
+            IsSunriseLauncherInstalled = false;
+            StatusText = "Chưa cài Sunrise Launcher. Bấm Cài Sunrise Launcher trước.";
+            return;
+        }
+
+        if (inst?.IsSunrise == true)
+        {
+            inst.SunriseLauncherPath = path;
+            inst.IsInstalled = true;
+            _dirty.Add(inst);
+            FlushSave();
+        }
+
+        try
+        {
+            _sunriseService.OpenOfficialLauncher(path);
+            StatusText = "Đã mở Sunrise. Hãy đăng nhập Microsoft trong Sunrise; tài khoản phải sở hữu Minecraft Java Edition.";
+        }
+        catch (Exception ex)
+        {
+            StatusText = "Không mở được Sunrise Launcher: " + ex.Message;
+        }
+    }
+
+    [RelayCommand]
+    private async Task RefreshSunriseBuildsAsync()
+    {
+        await RefreshSunriseBuildsCoreAsync(SelectedInstance, CancellationToken.None);
+    }
+
+    private async Task RefreshSunriseBuildsCoreAsync(Instance? inst, CancellationToken ct)
+    {
+        if (inst?.IsSunrise != true) return;
+        var stamp = ++_sunriseBuildLoadStamp;
+        var path = SunriseService.FindLauncher(inst.SunriseLauncherPath);
+        if (path == null)
+        {
+            IsSunriseLauncherInstalled = false;
+            SunriseBuilds.Clear();
+            FilteredSunriseBuilds.Clear();
+            SelectedSunriseBuild = null;
+            SunriseStatus = "Chưa cài Sunrise Launcher. Cài xong, launcher sẽ lấy danh sách build trực tiếp từ Sunrise.";
+            return;
+        }
+
+        inst.SunriseLauncherPath = path;
+        inst.IsInstalled = true;
+        IsSunriseLauncherInstalled = true;
+        SunriseStatus = "Đang lấy Stable / Nightly / Dev từ Sunrise...";
+        try
+        {
+            var builds = await _sunriseService.GetBuildsAsync(path, ct);
+            if (stamp != _sunriseBuildLoadStamp || !ReferenceEquals(SelectedInstance, inst)) return;
+
+            SunriseBuilds.Clear();
+            foreach (var item in builds) SunriseBuilds.Add(item);
+            FilterSunriseBuilds();
+            SunriseStatus = builds.Count == 0
+                ? "Sunrise chưa phát hành build Windows nào có thể cài."
+                : $"Đã lấy {builds.Count} build Windows từ sunrise-org/sunrise.";
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            if (stamp != _sunriseBuildLoadStamp) return;
+            AppendLog("Không tải được danh sách Sunrise: " + ex.Message);
+            SunriseStatus = "Không lấy được danh sách build từ Sunrise. Kiểm tra mạng hoặc thử làm mới.";
+        }
+    }
+
+    partial void OnSelectedSunriseChannelChanged(string value) => FilterSunriseBuilds();
+
+    partial void OnSelectedSunriseBuildChanged(SunriseBuildOption? value)
+    {
+        if (value != null && SelectedInstance?.IsSunrise == true &&
+            SelectedInstance.SunriseBuildTag != value.Tag)
+            SelectedInstance.SunriseBuildTag = value.Tag;
+
+        InstallSunriseBuildCommand.NotifyCanExecuteChanged();
+    }
+
+    private void FilterSunriseBuilds()
+    {
+        var inst = SelectedInstance;
+        var remembered = inst?.SunriseBuildTag ?? "";
+        var items = SunriseBuilds.Where(x =>
+            SelectedSunriseChannel == "Tất cả" ||
+            string.Equals(x.Channel, SelectedSunriseChannel, StringComparison.OrdinalIgnoreCase)).ToList();
+
+        FilteredSunriseBuilds.Clear();
+        foreach (var item in items) FilteredSunriseBuilds.Add(item);
+
+        var selected = string.IsNullOrWhiteSpace(remembered)
+            ? items.FirstOrDefault()
+            : items.FirstOrDefault(x => x.Tag == remembered);
+        SelectedSunriseBuild = selected;
+        if (inst?.IsSunrise == true && selected != null && string.IsNullOrWhiteSpace(remembered))
+            inst.SunriseBuildTag = selected.Tag;
+    }
+
+    private bool CanInstallSunriseBuild() =>
+        !IsBusy && !IsGameRunning && SelectedInstance?.IsSunrise == true &&
+        IsSunriseLauncherInstalled && SelectedSunriseBuild != null;
+
+    [RelayCommand(CanExecute = nameof(CanInstallSunriseBuild))]
+    private async Task InstallSunriseBuildAsync()
+    {
+        var inst = SelectedInstance;
+        var build = SelectedSunriseBuild;
+        if (inst?.IsSunrise != true || build == null) return;
+
+        var path = SunriseService.FindLauncher(inst.SunriseLauncherPath);
+        if (path == null)
+        {
+            IsSunriseLauncherInstalled = false;
+            StatusText = "Chưa cài Sunrise Launcher. Cài launcher chính thức trước.";
+            return;
+        }
+
+        inst.SunriseLauncherPath = path;
+        inst.SunriseBuildTag = build.Tag;
+        if (string.IsNullOrWhiteSpace(inst.SunriseProfileName))
+            inst.SunriseProfileName = $"KittyDy0-{inst.Id}";
+        FlushSave();
+
+        IsBusy = true;
+        Progress = 0;
+        _cts = new CancellationTokenSource();
+        try
+        {
+            SunriseStatus = $"Đang cài {build.Channel}: {build.Tag}...";
+            await _sunriseService.InstallAndSelectBuildAsync(
+                path, build.Tag, inst.SunriseProfileName, AppendLog, _cts.Token);
+
+            inst.LastPlayed = DateTime.Now;
+            inst.IsInstalled = true;
+            _dirty.Add(inst);
+            FlushSave();
+            await RefreshSunriseBuildsCoreAsync(inst, _cts.Token);
+            StatusText = $"Đã cài và ghim Sunrise {build.Tag} vào profile riêng của instance {inst.Name}.";
+            SunriseStatus = $"Đã cài {build.Channel} · {build.Tag}. Có thể bấm CHƠI.";
+            Progress = 100;
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText = "Đã hủy cài build Sunrise.";
+        }
+        catch (Exception ex)
+        {
+            AppendLog("Cài build Sunrise thất bại: " + ex);
+            var message = ex.Message;
+            if (Regex.IsMatch(message, "sign.?in|account|Microsoft|ownership|Minecraft Java", RegexOptions.IgnoreCase))
+                message += " — Mở Sunrise Launcher, đăng nhập tài khoản Microsoft sở hữu Minecraft Java Edition rồi thử lại.";
+            StatusText = "Không cài được build Sunrise: " + message;
+            SunriseStatus = "Cài build thất bại. Xem tab Nhật ký.";
+        }
+        finally
+        {
+            IsBusy = false;
+            _cts?.Dispose();
+            _cts = null;
         }
     }
 
@@ -911,7 +1103,7 @@ public partial class MainViewModel : ObservableObject
         // Sunrise là game/launcher Rust riêng, không đi qua CmlLib hoặc đăng nhập Java của launcher này.
         if (inst.IsSunrise)
         {
-            StartSunriseLauncher(inst);
+            StartSunriseGame(inst);
             return;
         }
 
@@ -963,38 +1155,53 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
-    private void StartSunriseLauncher(Instance inst)
+    private void StartSunriseGame(Instance inst)
     {
-        var launcherPath = (inst.SunriseLauncherPath ?? "").Trim();
-        if (launcherPath.Length == 0 || !File.Exists(launcherPath))
+        var launcherPath = SunriseService.FindLauncher(inst.SunriseLauncherPath);
+        if (launcherPath == null)
         {
-            StatusText = "Chưa liên kết Sunrise Launcher. Mở phần Instance Rust và chọn sunrise-launcher.exe đã cài.";
+            IsSunriseLauncherInstalled = false;
+            StatusText = "Chưa cài Sunrise Launcher chính thức. Mở instance Rust và bấm Cài Sunrise Launcher.";
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(inst.SunriseBuildTag))
+        {
+            StatusText = "Chọn kênh Stable / Nightly / Dev và cài một build Sunrise trước khi chơi.";
+            return;
+        }
+
+        var build = SunriseBuilds.FirstOrDefault(x => x.Tag == inst.SunriseBuildTag);
+        if (build?.IsInstalled != true)
+        {
+            StatusText = $"Build {inst.SunriseBuildTag} chưa được cài. Bấm Cài phiên bản đã chọn trước.";
             return;
         }
 
         try
         {
-            var workingDirectory = Path.GetDirectoryName(launcherPath);
-            var process = Process.Start(new ProcessStartInfo
-            {
-                FileName = launcherPath,
-                WorkingDirectory = string.IsNullOrWhiteSpace(workingDirectory) ? AppPaths.Root : workingDirectory,
-                UseShellExecute = true
-            });
+            inst.SunriseLauncherPath = launcherPath;
+            if (string.IsNullOrWhiteSpace(inst.SunriseProfileName))
+                inst.SunriseProfileName = $"KittyDy0-{inst.Id}";
+            FlushSave();
 
-            if (process == null) throw new InvalidOperationException("Windows không tạo được tiến trình Sunrise Launcher.");
+            AppendLog($"=== Chạy Sunrise {inst.SunriseBuildTag} · profile {inst.SunriseProfileName} ===");
+            var process = _sunriseService.StartGame(launcherPath, inst.SunriseProfileName, AppendLog);
+            _game = process;
             inst.LastPlayed = DateTime.Now;
             inst.IsInstalled = true;
             _dirty.Add(inst);
             FlushSave();
 
-            AppendLog($"=== Đã mở Sunrise Launcher cho instance \"{inst.Name}\" ===");
-            StatusText = "Đã mở Sunrise Launcher. Đăng nhập tài khoản Microsoft sở hữu Minecraft Java Edition trong Sunrise rồi bấm Play tại đó.";
+            IsGameRunning = true;
+            StatusText = $"Đang chạy Minecraft Rust Sunrise {inst.SunriseBuildTag}...";
+            GameStateChanged?.Invoke(true);
+            process.Exited += (_, _) => Ui(() => OnGameExited(process));
+            if (process.HasExited) OnGameExited(process);
         }
         catch (Exception ex)
         {
-            AppendLog("Không mở được Sunrise Launcher: " + ex);
-            StatusText = "Không mở được Sunrise Launcher: " + ex.Message;
+            AppendLog("Không chạy được Sunrise: " + ex);
+            StatusText = "Không chạy được Sunrise: " + ex.Message;
         }
     }
 
@@ -1039,7 +1246,8 @@ public partial class MainViewModel : ObservableObject
             finally { _syncingLoader = false; }
             LoaderVersionList.Clear();
             LoaderVersionChoice = null;
-            LoaderListStatus = "Sunrise là game Rust riêng; không cài Fabric/Quilt/Forge/NeoForge vào instance này.";
+            LoaderListStatus = "Sunrise dùng build Stable/Nightly/Dev của dự án; không dùng Fabric/Quilt/Forge/NeoForge.";
+            _ = RefreshSunriseBuildsCoreAsync(inst, CancellationToken.None);
             return;
         }
 

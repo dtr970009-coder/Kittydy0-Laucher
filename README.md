@@ -109,7 +109,10 @@ Tab Instance -> "Nhap modpack (.mrpack / .zip)". Launcher nhan dien loai file th
 
 - Tab **Tin tức** đọc hai API công khai `GET https://kittydy0.online/api/events` và `GET https://kittydy0.online/api/updates`. Launcher chỉ đọc, không gọi các API tạo/xóa bài đã bị tắt trên website.
 - Nội dung chỉ dành cho `all` được hiển thị; bài giới hạn theo rank không hiện trong launcher vì launcher không đăng nhập phiên KittyDy0 Portal.
-- Tab **Instance** có nút **+ Rust** để tạo instance Sunrise riêng. Instance lưu đường dẫn ứng dụng Sunrise Launcher; chọn file `sunrise-launcher.exe` đã cài trong phần cấu hình instance. Bấm **CHƠI** sẽ mở launcher Sunrise, còn đăng nhập Microsoft và tải/chuẩn bị game do Sunrise tự xử lý.
-- Sunrise là Minecraft: Java Edition 26.3 viết lại bằng Rust, không phải mod Java. Cần tài khoản Microsoft sở hữu Minecraft: Java Edition. Mod Java Fabric/Forge/NeoForge dạng `.jar` không chạy trực tiếp trong Sunrise; dùng hệ mod tương thích Sunrise.
-- Tải và xem hướng dẫn chính thức: https://playsunrise.net/download · https://playsunrise.net/docs/install
+- Tab **Instance** có nút **+ Rust** để tạo một instance Sunrise riêng. Mỗi instance được ánh xạ tới một profile Sunrise riêng; khi nhân bản instance, launcher tạo profile mới nhưng dùng lại build game đã tải.
+- Nút **Cài Sunrise Launcher** tải installer Windows x64 mới nhất từ GitHub Releases của `sunrise-org/sunrise-launcher`, kiểm tra SHA-256 theo `SHA256SUMS`, rồi cài per-user vào `%LOCALAPPDATA%\Programs\Sunrise Launcher` (không cần quyền Admin).
+- Khi đã cài launcher, KittyDy0 gọi `sunrise-launcher --json versions` để lấy các build hỗ trợ Windows từ `sunrise-org/sunrise`; không tự đoán hay liệt kê nhầm SDK/tool artifacts. Có thể lọc **Stable / Nightly / Dev**, chọn build, cài và ghim build vào profile của instance.
+- Lần đầu cần mở Sunrise và đăng nhập tài khoản Microsoft sở hữu Minecraft: Java Edition. Sau đó nút **Chạy Minecraft Rust** gọi `sunrise-launcher play --instance <profile>`; Sunrise tự quản lý tài nguyên, checksum, tài khoản và tiến trình game. Mỗi profile có thư mục game riêng, worlds/options/packs do Sunrise quản lý.
+- Sunrise là Minecraft: Java Edition 26.3 viết lại bằng Rust, không phải mod Java. Fabric/Forge/NeoForge `.jar` không chạy trực tiếp trong Sunrise; dự án có hệ thống mod native riêng.
+- Nguồn chính thức: https://github.com/sunrise-org/sunrise · https://github.com/sunrise-org/sunrise-launcher · https://playsunrise.net/docs/install
 

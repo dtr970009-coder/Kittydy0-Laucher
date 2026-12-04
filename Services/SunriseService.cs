@@ -16,13 +16,21 @@ public sealed class SunriseBuildOption
     public string Date { get; init; } = "";
     public string Channel { get; init; } = "Stable";
     public bool IsPrerelease { get; init; }
+    public bool IsAvailable { get; init; }
     public bool IsInstalled { get; init; }
     public string Display => $"{Channel} · {Name} · {Tag}" + (IsInstalled ? " · Đã tải" : "");
 }
 
+public sealed class SunriseAccountStatus
+{
+    public bool SignInConfigured { get; init; }
+    public bool OwnsMinecraftJava { get; init; }
+    public int AccountCount { get; init; }
+}
+
 /// <summary>
-/// Adapter cho Sunrise Launcher chính thức. Sunrise tự quản lý tải build, kiểm tra checksum,
-/// chuẩn bị tài nguyên, tài khoản Microsoft và chạy game. KittyDy0 chỉ gọi CLI được công bố.
+/// Adapter for the unchanged official Sunrise portable launcher. Authentication remains in
+/// Sunrise; KittyDy0 only orchestrates its documented CLI and displays the device-code prompt.
 /// </summary>
 public sealed class SunriseService
 {
@@ -276,27 +284,133 @@ public sealed class SunriseService
                 Date = TryString(row, "date"),
                 Channel = channel,
                 IsPrerelease = prerelease,
+                IsAvailable = available,
                 IsInstalled = installed
             });
         }
         return results;
     }
 
+    public async Task<SunriseAccountStatus> GetAccountStatusAsync(string launcherPath, CancellationToken ct)
+    {
+        var json = await RunCliAsync(launcherPath, ct, "--json", "account").ConfigureAwait(false);
+        using var document = JsonDocument.Parse(json);
+        var root = document.RootElement;
+        if (root.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException("Sunrise không trả về trạng thái tài khoản hợp lệ.");
+
+        var count = root.TryGetProperty("accounts", out var accounts) && accounts.ValueKind == JsonValueKind.Array
+            ? accounts.GetArrayLength()
+            : 0;
+        return new SunriseAccountStatus
+        {
+            SignInConfigured = TryBool(root, "sign_in_configured", out var configured) && configured,
+            OwnsMinecraftJava = TryBool(root, "owner", out var owner) && owner,
+            AccountCount = count
+        };
+    }
+
+    /// <summary>
+    /// Uses Sunrise's official Microsoft device-code flow. The code is shown to the user by the
+    /// host app; credentials and tokens are never read or handled by KittyDy0.
+    /// </summary>
+    public async Task SignInAsync(
+        string launcherPath,
+        Action<string, string>? onVerificationCode,
+        Action<string>? log,
+        CancellationToken ct)
+    {
+        using var process = StartCli(launcherPath, new[] { "account", "sign-in" });
+        var stdoutTask = process.StandardOutput.ReadToEndAsync();
+        var stderrTask = ReadStandardErrorAsync(process, onVerificationCode, log);
+        using var registration = ct.Register(() =>
+        {
+            try { if (!process.HasExited) process.Kill(entireProcessTree: true); } catch { }
+        });
+
+        try
+        {
+            await process.WaitForExitAsync(ct).ConfigureAwait(false);
+        }
+        catch
+        {
+            try { if (!process.HasExited) process.Kill(entireProcessTree: true); } catch { }
+            await Task.WhenAll(stdoutTask, stderrTask).ConfigureAwait(false);
+            throw;
+        }
+
+        var stdout = await stdoutTask.ConfigureAwait(false);
+        var stderr = await stderrTask.ConfigureAwait(false);
+        if (!string.IsNullOrWhiteSpace(stdout)) log?.Invoke("[Sunrise] " + stdout.Trim());
+        if (process.ExitCode != 0)
+            throw new InvalidOperationException(FormatProcessError(process.ExitCode, stdout, stderr));
+    }
+
+    private static async Task<string> ReadStandardErrorAsync(
+        Process process, Action<string, string>? onVerificationCode, Action<string>? log)
+    {
+        var output = new StringBuilder();
+        var codeShown = false;
+        string? line;
+        while ((line = await process.StandardError.ReadLineAsync().ConfigureAwait(false)) != null)
+        {
+            output.AppendLine(line);
+            log?.Invoke("[Sunrise] " + line);
+
+            if (codeShown || onVerificationCode == null) continue;
+            var match = Regex.Match(line,
+                @"open\\s+(?<url>https?://\\S+)\\s+and enter the code\\s+(?<code>[A-Za-z0-9-]+)",
+                RegexOptions.IgnoreCase);
+            if (!match.Success) continue;
+
+            codeShown = true;
+            var url = match.Groups["url"].Value.TrimEnd('.', ',', ')');
+            var code = match.Groups["code"].Value.TrimEnd('.', ',', ')');
+            onVerificationCode(url, code);
+        }
+        return output.ToString();
+    }
+
     public async Task InstallAndSelectBuildAsync(
-        string launcherPath, string tag, string profileName, Action<string>? log, CancellationToken ct)
+        string launcherPath,
+        string tag,
+        string profileName,
+        Action<string>? log,
+        Action<string, string>? onVerificationCode,
+        CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(tag)) throw new ArgumentException("Chưa chọn build Sunrise.", nameof(tag));
         if (string.IsNullOrWhiteSpace(profileName)) throw new ArgumentException("Profile Sunrise không hợp lệ.", nameof(profileName));
 
         await EnsureProfileAsync(launcherPath, profileName, log, ct).ConfigureAwait(false);
 
-        log?.Invoke($"Đang tải và cài build Sunrise {tag}...");
-        await RunCliLoggedAsync(launcherPath, ct, log, "--json", "install", tag).ConfigureAwait(false);
+        log?.Invoke($"Đang tải và kiểm tra build Sunrise {tag}...");
+        var installJson = await RunCliLoggedAsync(launcherPath, ct, log, "--json", "install", tag)
+            .ConfigureAwait(false);
+        using var installResult = JsonDocument.Parse(installJson);
+        var prepared = TryBool(installResult.RootElement, "prepared", out var isPrepared) && isPrepared;
 
-        // Build mới thường chưa có tài nguyên đã chuẩn bị. Lệnh prepare chính thức tải các
-        // tệp cần thiết từ Mojang cho tài khoản Minecraft Java Edition đã đăng nhập.
-        log?.Invoke("Đang chuẩn bị tài nguyên Minecraft cho build đã chọn...");
-        await RunCliLoggedAsync(launcherPath, ct, log, "prepare", "--download", "--version", tag).ConfigureAwait(false);
+        if (!prepared)
+        {
+            var account = await GetAccountStatusAsync(launcherPath, ct).ConfigureAwait(false);
+            if (!account.SignInConfigured)
+                throw new InvalidOperationException("Bản Sunrise hiện tại không bật đăng nhập Microsoft. Hãy cập nhật Sunrise portable rồi thử lại.");
+
+            if (!account.OwnsMinecraftJava)
+            {
+                log?.Invoke("Cần xác nhận tài khoản Microsoft sở hữu Minecraft: Java Edition...");
+                await SignInAsync(launcherPath, onVerificationCode, log, ct).ConfigureAwait(false);
+                account = await GetAccountStatusAsync(launcherPath, ct).ConfigureAwait(false);
+                if (!account.OwnsMinecraftJava)
+                    throw new InvalidOperationException("Tài khoản vừa đăng nhập chưa được xác nhận sở hữu Minecraft: Java Edition. Hãy đăng nhập đúng tài khoản đã mua game.");
+            }
+
+            // The official prepare command downloads only files absent from Sunrise's verified
+            // local store and prepares the selected build for the first launch.
+            log?.Invoke("Đang tải và chuẩn bị tài nguyên game...");
+            await RunCliLoggedAsync(launcherPath, ct, log, "prepare", "--download", "--version", tag)
+                .ConfigureAwait(false);
+        }
 
         log?.Invoke($"Đang ghim build {tag} vào profile {profileName}...");
         await RunCliLoggedAsync(launcherPath, ct, log, "--json", "switch", tag, "--profile", profileName)

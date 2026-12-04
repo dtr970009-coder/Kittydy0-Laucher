@@ -153,10 +153,12 @@ public sealed class SunriseService
             var notice = string.Join(Environment.NewLine, new[]
             {
                 "Required Notice: Copyright The Sunrise contributors (https://github.com/sunrise-org/sunrise-launcher)",
+                "Required Notice: Copyright The Sunrise contributors (https://github.com/sunrise-org/sunrise)",
+                "Licensor Line of Business: Sunrise, a Minecraft-compatible game client, server and launcher (https://github.com/sunrise-org/sunrise)",
                 "Sunrise Launcher portable is downloaded unchanged from its official GitHub release.",
-                $"Version: {versionTag}",
-                $"License: https://github.com/sunrise-org/sunrise-launcher/blob/{versionTag}/LICENSE",
-                "Source: https://github.com/sunrise-org/sunrise-launcher",
+                $"Launcher version: {versionTag}",
+                $"Launcher license: https://github.com/sunrise-org/sunrise-launcher/blob/{versionTag}/LICENSE",
+                "Game source and license: https://github.com/sunrise-org/sunrise",
                 ""
             });
             await File.WriteAllTextAsync(Path.Combine(staging, "THIRD_PARTY_NOTICES.txt"), notice, ct)

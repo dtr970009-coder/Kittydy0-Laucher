@@ -30,7 +30,12 @@ public partial class Instance : ObservableObject
     [ObservableProperty] private string versionId = "";
     // "java" là Minecraft Java/CmlLib; "sunrise" là game Rust chạy qua launcher riêng.
     [ObservableProperty] private string engine = "java";
+    // Đường dẫn Sunrise Launcher chính thức; tự dò tại thư mục cài đặt mặc định.
     [ObservableProperty] private string sunriseLauncherPath = "";
+    // Mỗi instance KittyDy0 ánh xạ tới một profile riêng trong Sunrise.
+    [ObservableProperty] private string sunriseProfileName = "";
+    // Build tag chính xác do Sunrise cung cấp (Stable/Nightly/Dev).
+    [ObservableProperty] private string sunriseBuildTag = "";
     [ObservableProperty] private int ramMb = 4096;
     [ObservableProperty] private JavaSourceKind javaSource = JavaSourceKind.Global;
     [ObservableProperty] private string javaPath = "";
@@ -77,9 +82,11 @@ public partial class Instance : ObservableObject
     [JsonIgnore] public bool IsCustomJava => JavaSource == JavaSourceKind.Custom;
     [JsonIgnore] public bool IsSunrise => string.Equals(Engine, "sunrise", StringComparison.OrdinalIgnoreCase);
     [JsonIgnore] public bool IsJava => !IsSunrise;
-    [JsonIgnore] public string EngineBadge => IsSunrise ? "Rust · Minecraft 26.3" : VersionId;
+    [JsonIgnore] public string EngineBadge => IsSunrise
+        ? "Rust · " + (string.IsNullOrWhiteSpace(SunriseBuildTag) ? "Sunrise" : SunriseBuildTag)
+        : VersionId;
     [JsonIgnore] public string InstalledText => IsSunrise
-        ? (File.Exists(SunriseLauncherPath) ? "Đã liên kết" : "Chưa liên kết")
+        ? (File.Exists(SunriseLauncherPath) ? "Sunrise" : "Chưa cài")
         : (IsInstalled ? "Đã tải" : "Chưa tải");
     [JsonIgnore] public string Dir => Path.Combine(AppPaths.Instances, Id);
     [JsonIgnore] public string GameDir => Path.Combine(Dir, "minecraft");
@@ -93,6 +100,8 @@ public partial class Instance : ObservableObject
     }
 
     partial void OnSunriseLauncherPathChanged(string value) => OnPropertyChanged(nameof(InstalledText));
+
+    partial void OnSunriseBuildTagChanged(string value) => OnPropertyChanged(nameof(EngineBadge));
 
     partial void OnVersionIdChanged(string value) => OnPropertyChanged(nameof(EngineBadge));
 

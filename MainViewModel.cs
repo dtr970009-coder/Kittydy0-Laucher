@@ -49,6 +49,9 @@ public partial class MainViewModel : ObservableObject
     public string[] SunriseChannelLabels { get; } = { "Tất cả", "Stable", "Nightly", "Dev" };
 
     [ObservableProperty] private bool isSunriseLauncherInstalled;
+    partial void OnIsSunriseLauncherInstalledChanged(bool value) =>
+        InstallSunriseBuildCommand.NotifyCanExecuteChanged();
+
     [ObservableProperty] private string sunriseStatus = "Sunrise dùng launcher chính thức và các build phát hành từ sunrise-org.";
     [ObservableProperty] private string selectedSunriseChannel = "Tất cả";
     [ObservableProperty] private SunriseBuildOption? selectedSunriseBuild;
@@ -407,6 +410,7 @@ public partial class MainViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(NoInstance))]
     [NotifyCanExecuteChangedFor(nameof(PlayCommand))]
     [NotifyCanExecuteChangedFor(nameof(InstallLoaderCommand))]
+    [NotifyCanExecuteChangedFor(nameof(InstallSunriseBuildCommand))]
     private Instance? selectedInstance;
 
     [ObservableProperty]
@@ -943,7 +947,8 @@ public partial class MainViewModel : ObservableObject
 
     private bool CanInstallSunriseBuild() =>
         !IsBusy && !IsGameRunning && SelectedInstance?.IsSunrise == true &&
-        IsSunriseLauncherInstalled && SelectedSunriseBuild != null;
+        IsSunriseLauncherInstalled && SelectedSunriseBuild != null &&
+        !string.IsNullOrWhiteSpace(SelectedInstance.SunriseProfileName);
 
     [RelayCommand(CanExecute = nameof(CanInstallSunriseBuild))]
     private async Task InstallSunriseBuildAsync()

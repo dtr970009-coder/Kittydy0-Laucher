@@ -118,11 +118,13 @@ public sealed class SunriseService
         var results = new List<SunriseBuildOption>();
         foreach (var row in root.EnumerateArray())
         {
-            if (row.ValueKind != JsonValueKind.Object ||
-                !TryString(row, "tag", out var tag) ||
-                !TryBool(row, "available_here", out var available) ||
-                !available)
+            if (row.ValueKind != JsonValueKind.Object || !TryString(row, "tag", out var tag))
                 continue;
+
+            var available = TryBool(row, "available_here", out var hasAsset) && hasAsset;
+            var installed = TryBool(row, "installed", out var isInstalled) && isInstalled;
+            // Keep already installed builds visible even after Sunrise prunes their release assets.
+            if (!available && !installed) continue;
 
             var prerelease = TryBool(row, "prerelease", out var pre) && pre;
             var channel = GetChannel(tag);
@@ -133,7 +135,7 @@ public sealed class SunriseService
                 Date = TryString(row, "date"),
                 Channel = channel,
                 IsPrerelease = prerelease,
-                IsInstalled = TryBool(row, "installed", out var installed) && installed
+                IsInstalled = installed
             });
         }
         return results;

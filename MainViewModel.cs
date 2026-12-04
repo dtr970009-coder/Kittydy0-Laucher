@@ -32,12 +32,20 @@ public partial class MainViewModel : ObservableObject
     private Process? _game;
     private readonly MicrosoftAuth? _ms;
     private readonly ElyByAuth _ely = new();
+    private readonly PortalNewsService _newsService = new();
 
     /// <summary>true = game vừa chạy, false = game đã thoát.</summary>
     public event Action<bool>? GameStateChanged;
 
     public ObservableCollection<Instance> Instances { get; } = new();
     public ObservableCollection<string> Versions { get; } = new();
+    public ObservableCollection<PortalNewsItem> PortalEvents { get; } = new();
+    public ObservableCollection<PortalNewsItem> PortalUpdates { get; } = new();
+
+    [ObservableProperty] private bool isNewsLoading;
+    [ObservableProperty] private bool hasPortalEvents;
+    [ObservableProperty] private bool hasPortalUpdates;
+    [ObservableProperty] private string newsStatus = "Đang tải sự kiện và cập nhật...";
 
     public string[] InstanceJavaLabels => Instance.JavaSourceLabels;
     public string[] GlobalJavaLabels { get; } = Instance.JavaSourceLabels.Skip(1).ToArray();
@@ -526,6 +534,7 @@ public partial class MainViewModel : ObservableObject
         RefreshManagedJava();
         _ = LoadVersionsAsync();
         _ = RestoreMicrosoftAsync();
+        _ = RefreshNewsAsync();
     }
 
     // ---------- Thay đổi cài đặt ----------
@@ -593,6 +602,40 @@ public partial class MainViewModel : ObservableObject
     partial void OnShowBetaChanged(bool value) => ApplyFilter();
     partial void OnShowAlphaChanged(bool value) => ApplyFilter();
 
+    // ---------- Tin tức từ KittyDy0 Portal ----------
+
+    [RelayCommand]
+    private async Task RefreshNewsAsync()
+    {
+        if (IsNewsLoading) return;
+
+        IsNewsLoading = true;
+        NewsStatus = "Đang tải sự kiện và cập nhật từ kittydy0.online...";
+        try
+        {
+            var feed = await _newsService.LoadAsync();
+            PortalEvents.Clear();
+            foreach (var item in feed.Events) PortalEvents.Add(item);
+            PortalUpdates.Clear();
+            foreach (var item in feed.Updates) PortalUpdates.Add(item);
+
+            HasPortalEvents = PortalEvents.Count > 0;
+            HasPortalUpdates = PortalUpdates.Count > 0;
+            NewsStatus = $"Đã đồng bộ lúc {DateTime.Now:HH:mm:ss} · {PortalEvents.Count} sự kiện · {PortalUpdates.Count} cập nhật.";
+        }
+        catch (Exception ex)
+        {
+            AppendLog("Không tải được tin tức KittyDy0: " + ex.Message);
+            NewsStatus = "Không kết nối được API KittyDy0. Kiểm tra mạng rồi bấm Làm mới.";
+            HasPortalEvents = PortalEvents.Count > 0;
+            HasPortalUpdates = PortalUpdates.Count > 0;
+        }
+        finally
+        {
+            IsNewsLoading = false;
+        }
+    }
+
     // ---------- Danh sách phiên bản ----------
 
     private async Task LoadVersionsAsync()
@@ -607,7 +650,8 @@ public partial class MainViewModel : ObservableObject
                 _ => "Sẵn sàng"
             };
         }
-        foreach (var i in Instances) i.IsInstalled = VersionCatalog.IsInstalled(i.VersionId);
+        foreach (var i in Instances)
+            i.IsInstalled = i.IsSunrise ? File.Exists(i.SunriseLauncherPath) : VersionCatalog.IsInstalled(i.VersionId);
         ApplyFilter();
     }
 
@@ -637,7 +681,7 @@ public partial class MainViewModel : ObservableObject
 
     private void AddInstance(Instance inst)
     {
-        inst.IsInstalled = VersionCatalog.IsInstalled(inst.VersionId);
+        inst.IsInstalled = inst.IsSunrise ? File.Exists(inst.SunriseLauncherPath) : VersionCatalog.IsInstalled(inst.VersionId);
         inst.PropertyChanged += OnInstanceChanged;
         Instances.Add(inst);
     }
@@ -662,9 +706,18 @@ public partial class MainViewModel : ObservableObject
             case nameof(Instance.HasLoader):
             case nameof(Instance.LoaderLabel):
             case nameof(Instance.LoaderBadge):
+            case nameof(Instance.IsSunrise):
+            case nameof(Instance.IsJava):
+            case nameof(Instance.EngineBadge):
                 return; // thuộc tính phụ, không cần lưu
+            case nameof(Instance.Engine):
+            case nameof(Instance.SunriseLauncherPath):
+                inst.IsInstalled = inst.IsSunrise
+                    ? File.Exists(inst.SunriseLauncherPath)
+                    : VersionCatalog.IsInstalled(inst.VersionId);
+                break;
             case nameof(Instance.VersionId):
-                inst.IsInstalled = VersionCatalog.IsInstalled(inst.VersionId);
+                if (!inst.IsSunrise) inst.IsInstalled = VersionCatalog.IsInstalled(inst.VersionId);
                 break;
         }
 
@@ -696,6 +749,58 @@ public partial class MainViewModel : ObservableObject
         InstanceStore.Save(inst);
         AddInstance(inst);
         SelectedInstance = inst;
+    }
+
+    [RelayCommand]
+    private void NewSunriseInstance()
+    {
+        var inst = new Instance
+        {
+            Name = $"Minecraft Rust {Instances.Count(x => x.IsSunrise) + 1}",
+            Engine = "sunrise",
+            VersionId = "26.3",
+            RamMb = _config.DefaultRamMb
+        };
+        InstanceStore.Save(inst);
+        AddInstance(inst);
+        SelectedInstance = inst;
+        StatusText = "Đã tạo instance Sunrise (Rust). Hãy liên kết ứng dụng Sunrise Launcher trong phần cài đặt instance.";
+    }
+
+    [RelayCommand]
+    private void BrowseSunriseLauncher()
+    {
+        var inst = SelectedInstance;
+        if (inst == null || !inst.IsSunrise)
+        {
+            StatusText = "Hãy chọn một instance Rust (Sunrise) trước.";
+            return;
+        }
+
+        var dialog = new OpenFileDialog
+        {
+            Title = "Chọn ứng dụng Sunrise Launcher đã cài",
+            Filter = "Sunrise Launcher (sunrise-launcher.exe)|sunrise-launcher.exe|Ứng dụng Windows (*.exe)|*.exe|Tất cả file (*.*)|*.*",
+            CheckFileExists = true
+        };
+        if (dialog.ShowDialog() == true)
+        {
+            inst.SunriseLauncherPath = dialog.FileName;
+            StatusText = "Đã liên kết Sunrise Launcher với instance này.";
+        }
+    }
+
+    [RelayCommand]
+    private void OpenSunriseDownloadPage()
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo("https://playsunrise.net/download") { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            StatusText = "Không mở được trang tải Sunrise: " + ex.Message;
+        }
     }
 
     [RelayCommand]
@@ -784,13 +889,21 @@ public partial class MainViewModel : ObservableObject
 
     // ---------- Chạy game ----------
 
-    private bool CanPlay() => !IsBusy && !IsGameRunning && !IsAuthBusy && SelectedInstance != null;
+    private bool CanPlay() => !IsBusy && !IsGameRunning && SelectedInstance != null &&
+        (SelectedInstance.IsSunrise || !IsAuthBusy);
 
     [RelayCommand(CanExecute = nameof(CanPlay))]
     private async Task PlayAsync()
     {
         var inst = SelectedInstance;
         if (inst == null) return;
+
+        // Sunrise là game/launcher Rust riêng, không đi qua CmlLib hoặc đăng nhập Java của launcher này.
+        if (inst.IsSunrise)
+        {
+            StartSunriseLauncher(inst);
+            return;
+        }
 
         var name = PlayerName.Trim();
         if (CurrentAuth == AuthMode.Offline && !Regex.IsMatch(name, "^[A-Za-z0-9_]{3,16}$"))
@@ -840,6 +953,41 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
+    private void StartSunriseLauncher(Instance inst)
+    {
+        var launcherPath = (inst.SunriseLauncherPath ?? "").Trim();
+        if (launcherPath.Length == 0 || !File.Exists(launcherPath))
+        {
+            StatusText = "Chưa liên kết Sunrise Launcher. Mở phần Instance Rust và chọn sunrise-launcher.exe đã cài.";
+            return;
+        }
+
+        try
+        {
+            var workingDirectory = Path.GetDirectoryName(launcherPath);
+            var process = Process.Start(new ProcessStartInfo
+            {
+                FileName = launcherPath,
+                WorkingDirectory = string.IsNullOrWhiteSpace(workingDirectory) ? AppPaths.Root : workingDirectory,
+                UseShellExecute = true
+            });
+
+            if (process == null) throw new InvalidOperationException("Windows không tạo được tiến trình Sunrise Launcher.");
+            inst.LastPlayed = DateTime.Now;
+            inst.IsInstalled = true;
+            _dirty.Add(inst);
+            FlushSave();
+
+            AppendLog($"=== Đã mở Sunrise Launcher cho instance \"{inst.Name}\" ===");
+            StatusText = "Đã mở Sunrise Launcher. Đăng nhập tài khoản Microsoft sở hữu Minecraft Java Edition trong Sunrise rồi bấm Play tại đó.";
+        }
+        catch (Exception ex)
+        {
+            AppendLog("Không mở được Sunrise Launcher: " + ex);
+            StatusText = "Không mở được Sunrise Launcher: " + ex.Message;
+        }
+    }
+
     private void OnGameExited(Process p)
     {
         if (!ReferenceEquals(_game, p)) return;
@@ -873,6 +1021,18 @@ public partial class MainViewModel : ObservableObject
     /// <summary>Đưa ô chọn loader về đúng loader đang gắn với instance (hoặc "Không") rồi tải danh sách bản.</summary>
     private void SyncLoaderSelection(Instance? inst)
     {
+        if (inst?.IsSunrise == true)
+        {
+            ++_loaderListStamp; // Hủy kết quả tải loader Java đang chờ.
+            _syncingLoader = true;
+            try { LoaderTypeLabel = LoaderTypeLabels[0]; }
+            finally { _syncingLoader = false; }
+            LoaderVersionList.Clear();
+            LoaderVersionChoice = null;
+            LoaderListStatus = "Sunrise là game Rust riêng; không cài Fabric/Quilt/Forge/NeoForge vào instance này.";
+            return;
+        }
+
         var label = inst != null && inst.HasLoader ? LoaderInstaller.Label(inst.LoaderType) : LoaderTypeLabels[0];
         _syncingLoader = true;
         try { LoaderTypeLabel = Array.IndexOf(LoaderTypeLabels, label) >= 0 ? label : LoaderTypeLabels[0]; }
@@ -923,7 +1083,8 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
-    private bool CanInstallLoader() => !IsBusy && !IsGameRunning && SelectedInstance != null && CurrentLoaderType.Length > 0;
+    private bool CanInstallLoader() => !IsBusy && !IsGameRunning && SelectedInstance != null &&
+        !SelectedInstance.IsSunrise && CurrentLoaderType.Length > 0;
 
     /// <summary>Tải và cài mod loader đã chọn cho instance đang chọn (Forge/NeoForge sẽ tự tải Java nếu thiếu).</summary>
     [RelayCommand(CanExecute = nameof(CanInstallLoader))]
@@ -1323,13 +1484,15 @@ public partial class MainViewModel : ObservableObject
 
     // ----- Tải về -----
 
-    private bool CanInstallMod(ModHit? hit) => !IsBusy && !IsGameRunning;
+    private bool CanInstallMod(ModHit? hit) => !IsBusy && !IsGameRunning &&
+        (hit?.Kind == ModKind.Modpack || SelectedInstance?.IsSunrise != true);
 
     /// <summary>Tải về theo cách tự động: bản hợp với phiên bản Minecraft đang nhắm tới (ô lọc, hoặc instance đang chọn).</summary>
     [RelayCommand(CanExecute = nameof(CanInstallMod))]
     private async Task InstallModAsync(ModHit? hit) => await InstallModCoreAsync(hit, null);
 
-    private bool CanInstallSelectedVersion() => !IsBusy && !IsGameRunning && ModDetailHit != null && SelectedModVersion != null;
+    private bool CanInstallSelectedVersion() => !IsBusy && !IsGameRunning && ModDetailHit != null &&
+        SelectedModVersion != null && SelectedInstance?.IsSunrise != true;
 
     /// <summary>Cài đúng phiên bản người dùng đã chọn trong cửa sổ chi tiết (ví dụ bản cho Minecraft 1.12.2).</summary>
     [RelayCommand(CanExecute = nameof(CanInstallSelectedVersion))]

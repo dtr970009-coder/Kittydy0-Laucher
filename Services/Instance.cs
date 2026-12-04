@@ -30,7 +30,7 @@ public partial class Instance : ObservableObject
     [ObservableProperty] private string versionId = "";
     // "java" là Minecraft Java/CmlLib; "sunrise" là game Rust chạy qua launcher riêng.
     [ObservableProperty] private string engine = "java";
-    // Đường dẫn Sunrise Launcher chính thức; tự dò tại thư mục cài đặt mặc định.
+    // Đường dẫn Sunrise Launcher portable do KittyDy0 tải, hoặc bản cài chính thức cũ.
     [ObservableProperty] private string sunriseLauncherPath = "";
     // Mỗi instance KittyDy0 ánh xạ tới một profile riêng trong Sunrise.
     [ObservableProperty] private string sunriseProfileName = "";
@@ -86,7 +86,7 @@ public partial class Instance : ObservableObject
         ? "Rust · " + (string.IsNullOrWhiteSpace(SunriseBuildTag) ? "Sunrise" : SunriseBuildTag)
         : VersionId;
     [JsonIgnore] public string InstalledText => IsSunrise
-        ? (File.Exists(SunriseLauncherPath) ? "Đã cài Sunrise" : "Chưa cài")
+        ? (File.Exists(SunriseLauncherPath) ? "Đã tải engine" : "Chưa tải engine")
         : (IsInstalled ? "Đã tải" : "Chưa tải");
     [JsonIgnore] public string Dir => Path.Combine(AppPaths.Instances, Id);
     [JsonIgnore] public string GameDir => Path.Combine(Dir, "minecraft");

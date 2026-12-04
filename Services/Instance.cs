@@ -94,6 +94,8 @@ public partial class Instance : ObservableObject
 
     partial void OnSunriseLauncherPathChanged(string value) => OnPropertyChanged(nameof(InstalledText));
 
+    partial void OnVersionIdChanged(string value) => OnPropertyChanged(nameof(EngineBadge));
+
     partial void OnRamMbChanged(int value) => OnPropertyChanged(nameof(RamGb));
 
     partial void OnJavaSourceChanged(JavaSourceKind value)

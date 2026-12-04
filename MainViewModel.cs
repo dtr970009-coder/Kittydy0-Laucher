@@ -800,7 +800,7 @@ public partial class MainViewModel : ObservableObject
         InstanceStore.Save(inst);
         AddInstance(inst);
         SelectedInstance = inst;
-        StatusText = "Đã tạo instance Minecraft Rust. Tải Sunrise portable vào KittyDy0, đăng nhập Microsoft rồi chọn build Stable/Nightly/Dev.";
+        StatusText = "Đã tạo Minecraft Rust. Bấm Tải & chơi; KittyDy0 sẽ tự chuẩn bị mọi thứ.";
     }
 
     [RelayCommand]
@@ -981,7 +981,7 @@ public partial class MainViewModel : ObservableObject
         {
             SunriseStatus = $"Đang cài {build.Channel}: {build.Tag}...";
             await _sunriseService.InstallAndSelectBuildAsync(
-                path, build.Tag, inst.SunriseProfileName, AppendLog, _cts.Token);
+                path, build.Tag, inst.SunriseProfileName, AppendLog, ShowSunriseVerificationCode, _cts.Token);
 
             inst.LastPlayed = DateTime.Now;
             inst.IsInstalled = true;
@@ -1165,66 +1165,90 @@ public partial class MainViewModel : ObservableObject
 
     private async Task StartSunriseGameAsync(Instance inst)
     {
-        var launcherPath = SunriseService.FindLauncher(inst.SunriseLauncherPath);
-        if (launcherPath == null)
-        {
-            IsSunriseLauncherInstalled = false;
-            StatusText = "Chưa có Sunrise portable. Mở instance Rust và bấm Tải Sunrise vào KittyDy0.";
-            return;
-        }
-        if (string.IsNullOrWhiteSpace(inst.SunriseBuildTag))
-        {
-            StatusText = "Chọn kênh Stable / Nightly / Dev và cài một build Sunrise trước khi chơi.";
-            return;
-        }
-
-        var build = SunriseBuilds.FirstOrDefault(x => x.Tag == inst.SunriseBuildTag);
-        if (build?.IsInstalled != true)
-        {
-            StatusText = $"Build {inst.SunriseBuildTag} chưa được cài. Bấm Làm mới build rồi cài phiên bản đã chọn.";
-            return;
-        }
-
         if (IsBusy || IsGameRunning) return;
+
         IsBusy = true;
+        Progress = 0;
         _cts = new CancellationTokenSource();
         try
         {
+            SunriseStatus = "Đang kiểm tra engine Minecraft Rust...";
+            StatusText = "Đang chuẩn bị Minecraft Rust...";
+            var launcherPath = SunriseService.FindLauncher(inst.SunriseLauncherPath);
+            if (launcherPath == null)
+            {
+                SunriseStatus = "Lần đầu: đang tải engine Sunrise portable...";
+                launcherPath = await _sunriseService.DownloadPortableLauncherAsync(AppendLog, _cts.Token);
+                Progress = 20;
+            }
+
             inst.SunriseLauncherPath = launcherPath;
+            inst.IsInstalled = true;
             if (string.IsNullOrWhiteSpace(inst.SunriseProfileName))
                 inst.SunriseProfileName = $"KittyDy0-{inst.Id}";
             FlushSave();
+            IsSunriseLauncherInstalled = true;
 
-            // Bảo đảm profile tồn tại và đã ghim build. Cũng xử lý instance được nhân bản:
-            // mỗi bản sao có profile riêng nhưng tái sử dụng build đã tải.
-            await _sunriseService.SelectInstalledBuildForProfileAsync(
-                launcherPath, inst.SunriseBuildTag, inst.SunriseProfileName, _cts.Token);
+            SunriseStatus = "Đang tìm bản Stable phù hợp cho máy...";
+            var builds = await _sunriseService.GetBuildsAsync(launcherPath, _cts.Token);
+            SunriseBuilds.Clear();
+            foreach (var item in builds) SunriseBuilds.Add(item);
+            FilterSunriseBuilds();
 
-            AppendLog($"=== Chạy Sunrise {inst.SunriseBuildTag} · profile {inst.SunriseProfileName} ===");
+            // Giữ bản đã ghim cho instance đang dùng. Instance mới tự chọn Stable mới nhất.
+            var build = builds.FirstOrDefault(x =>
+                    string.Equals(x.Tag, inst.SunriseBuildTag, StringComparison.OrdinalIgnoreCase) &&
+                    (x.IsAvailable || x.IsInstalled))
+                ?? builds.FirstOrDefault(x => x.Channel == "Stable" && (x.IsAvailable || x.IsInstalled))
+                ?? builds.FirstOrDefault(x => x.Channel == "Nightly" && (x.IsAvailable || x.IsInstalled));
+
+            if (build == null)
+                throw new InvalidOperationException("Hiện chưa có bản Minecraft Rust tương thích Windows x64 để tải. Hãy thử lại sau.");
+
+            inst.SunriseBuildTag = build.Tag;
+            SelectedSunriseBuild = build;
+            FlushSave();
+            Progress = Math.Max(Progress, 35);
+
+            SunriseStatus = $"Đang tự cài và chuẩn bị {build.Channel} · {build.Tag}...";
+            await _sunriseService.InstallAndSelectBuildAsync(
+                launcherPath,
+                build.Tag,
+                inst.SunriseProfileName,
+                AppendLog,
+                ShowSunriseVerificationCode,
+                _cts.Token);
+
+            Progress = 90;
+            SunriseStatus = "Đã chuẩn bị xong. Đang khởi chạy Minecraft Rust...";
+            AppendLog($"=== Chạy Minecraft Rust {build.Tag} · {inst.SunriseProfileName} ===");
             var process = _sunriseService.StartGame(launcherPath, inst.SunriseProfileName, AppendLog);
             _game = process;
+
             inst.LastPlayed = DateTime.Now;
             inst.IsInstalled = true;
             _dirty.Add(inst);
             FlushSave();
 
             IsGameRunning = true;
-            StatusText = $"Đang chạy Minecraft Rust Sunrise {inst.SunriseBuildTag}...";
+            Progress = 100;
+            StatusText = $"Minecraft Rust {build.Tag} đang chạy.";
+            SunriseStatus = $"Đang chơi · {build.Tag}";
             GameStateChanged?.Invoke(true);
             process.Exited += (_, _) => Ui(() => OnGameExited(process));
             if (process.HasExited) OnGameExited(process);
         }
         catch (OperationCanceledException)
         {
-            StatusText = "Đã hủy khởi chạy Sunrise.";
+            StatusText = "Đã hủy quá trình tải hoặc khởi chạy Minecraft Rust.";
+            SunriseStatus = "Đã hủy. Bạn có thể bấm Tải & chơi để tiếp tục.";
         }
         catch (Exception ex)
         {
-            AppendLog("Không chạy được Sunrise: " + ex);
-            var message = ex.Message;
-            if (Regex.IsMatch(message, "sign.?in|account|Microsoft|ownership|Minecraft Java", RegexOptions.IgnoreCase))
-                message += " — Mở Sunrise Launcher, đăng nhập tài khoản Microsoft sở hữu Minecraft Java Edition rồi thử lại.";
-            StatusText = "Không chạy được Sunrise: " + message;
+            AppendLog("Không thể chuẩn bị/chạy Minecraft Rust: " + ex);
+            StatusText = "Không thể chạy Minecraft Rust: " + ex.Message;
+            SunriseStatus = ex.Message;
+            Progress = 0;
         }
         finally
         {
@@ -1232,6 +1256,42 @@ public partial class MainViewModel : ObservableObject
             _cts?.Dispose();
             _cts = null;
         }
+    }
+
+    /// <summary>
+    /// Sunrise handles Microsoft OAuth and stores credentials itself. KittyDy0 only opens the
+    /// official device page, copies the one-time code and displays it so a first-time user can
+    /// finish sign-in without opening the separate Sunrise launcher window.
+    /// </summary>
+    private void ShowSunriseVerificationCode(string url, string code)
+    {
+        void ShowPrompt()
+        {
+            try { Clipboard.SetText(code); } catch { /* clipboard may be unavailable */ }
+            try
+            {
+                Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                AppendLog("Không mở được trang xác nhận Microsoft: " + ex.Message);
+            }
+
+            MessageBox.Show(
+                "KittyDy0 đã mở trang xác nhận Microsoft và sao chép mã đăng nhập vào clipboard.\n\n" +
+                "Dán mã vào trang vừa mở, đăng nhập tài khoản sở hữu Minecraft: Java Edition rồi hoàn tất xác nhận.\n\n" +
+                "Mã của bạn: " + code + "\n\n" +
+                "Sau khi xác nhận, KittyDy0 sẽ tự tiếp tục tải tài nguyên và chạy game.",
+                "Đăng nhập Microsoft cho Minecraft Rust",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+        }
+
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher == null || dispatcher.CheckAccess())
+            ShowPrompt();
+        else
+            dispatcher.Invoke(ShowPrompt);
     }
 
     private void OnGameExited(Process p)

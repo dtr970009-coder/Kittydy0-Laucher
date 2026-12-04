@@ -1,12 +1,13 @@
 ; Script Inno Setup cho KittyDy0 Launcher
 [Setup]
 AppName=KittyDy0 Launcher
-AppVersion=1.0.0
+AppVersion=5.2.2
 AppPublisher=KittyDy0 Network
+AppVerName=KittyDy0 Launcher 5.2.2
 DefaultDirName={autopf}\KittyDy0 Launcher
 DefaultGroupName=KittyDy0 Launcher
 OutputDir=Output
-OutputBaseFilename=KittyDy0Launcher-Setup
+OutputBaseFilename=KittyDy0Launcher-Setup-5.2.2
 Compression=lzma2
 SolidCompression=yes
 ArchitecturesAllowed=x64compatible

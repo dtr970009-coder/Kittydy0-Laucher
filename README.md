@@ -1,5 +1,12 @@
 # KittyDy0 Launcher
 
+## Sunrise portable tích hợp
+- Tab Instance -> `+ Rust` -> `Tải Sunrise vào KittyDy0` tải bản ZIP Windows x64 chính thức từ `sunrise-org/sunrise-launcher`.
+- Không chạy `setup.exe`, không tạo Apps & Features entry, shortcut riêng hoặc yêu cầu quyền Admin. Engine được giải nén vào `%AppData%\\KittyDy0Launcher\\sunrise-runtime`.
+- Tệp ZIP được đối chiếu SHA-256 với `SHA256SUMS` của bản phát hành trước khi giải nén; việc giải nén từ chối đường dẫn thoát thư mục và symbolic link.
+- Bản portable vẫn là binary nguyên bản của Sunrise và được chạy bằng CLI chính thức; game data và tài khoản Sunrise được Sunrise tự quản lý trong thư mục dữ liệu riêng của nó.
+- KittyDy0 là tích hợp không chính thức, không liên kết hoặc được bảo trợ bởi sunrise-org. Xem `THIRD_PARTY_NOTICES.md` và giấy phép gốc: https://github.com/sunrise-org/sunrise-launcher/blob/main/LICENSE.
+
 ## Tao Setup.exe
 Giai nen zip vao mot thu muc TRONG, roi nhap dup TAO-SETUP.bat.
 Script tu build ban doc lap va tao Output\KittyDy0Launcher-Setup.exe (can Inno Setup).

@@ -28,6 +28,9 @@ public partial class Instance : ObservableObject
     [ObservableProperty] private string id = Guid.NewGuid().ToString("N")[..8];
     [ObservableProperty] private string name = "Instance mới";
     [ObservableProperty] private string versionId = "";
+    // "java" là Minecraft Java/CmlLib; "sunrise" là game Rust chạy qua launcher riêng.
+    [ObservableProperty] private string engine = "java";
+    [ObservableProperty] private string sunriseLauncherPath = "";
     [ObservableProperty] private int ramMb = 4096;
     [ObservableProperty] private JavaSourceKind javaSource = JavaSourceKind.Global;
     [ObservableProperty] private string javaPath = "";
@@ -72,9 +75,24 @@ public partial class Instance : ObservableObject
         : "";
 
     [JsonIgnore] public bool IsCustomJava => JavaSource == JavaSourceKind.Custom;
-    [JsonIgnore] public string InstalledText => IsInstalled ? "Đã tải" : "Chưa tải";
+    [JsonIgnore] public bool IsSunrise => string.Equals(Engine, "sunrise", StringComparison.OrdinalIgnoreCase);
+    [JsonIgnore] public bool IsJava => !IsSunrise;
+    [JsonIgnore] public string EngineBadge => IsSunrise ? "Rust · Minecraft 26.3" : VersionId;
+    [JsonIgnore] public string InstalledText => IsSunrise
+        ? (File.Exists(SunriseLauncherPath) ? "Đã liên kết" : "Chưa liên kết")
+        : (IsInstalled ? "Đã tải" : "Chưa tải");
     [JsonIgnore] public string Dir => Path.Combine(AppPaths.Instances, Id);
     [JsonIgnore] public string GameDir => Path.Combine(Dir, "minecraft");
+
+    partial void OnEngineChanged(string value)
+    {
+        OnPropertyChanged(nameof(IsSunrise));
+        OnPropertyChanged(nameof(IsJava));
+        OnPropertyChanged(nameof(EngineBadge));
+        OnPropertyChanged(nameof(InstalledText));
+    }
+
+    partial void OnSunriseLauncherPathChanged(string value) => OnPropertyChanged(nameof(InstalledText));
 
     partial void OnRamMbChanged(int value) => OnPropertyChanged(nameof(RamGb));
 

@@ -627,7 +627,9 @@ public partial class MainViewModel : ObservableObject
             NoPortalUpdates = !HasPortalUpdates;
             NewsStatus = string.IsNullOrWhiteSpace(feed.StatusMessage)
                 ? $"Đã đồng bộ lúc {DateTime.Now:HH:mm:ss} · {PortalEvents.Count} sự kiện · {PortalUpdates.Count} cập nhật."
-                : $"Đã tải một phần lúc {DateTime.Now:HH:mm:ss}. {feed.StatusMessage}";
+                : PortalEvents.Count + PortalUpdates.Count > 0
+                    ? $"Đã tải một phần lúc {DateTime.Now:HH:mm:ss}. {feed.StatusMessage}"
+                    : $"Không tải được tin tức KittyDy0. {feed.StatusMessage}";
         }
         catch (Exception ex)
         {

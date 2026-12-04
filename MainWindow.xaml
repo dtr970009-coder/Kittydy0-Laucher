@@ -983,7 +983,7 @@
 
                                 <TextBlock Text="CHƯA CÓ SỰ KIỆN CÔNG KHAI" Margin="0,0,0,18"
                                            FontSize="11" Foreground="{StaticResource MutedBrush}"
-                                           Visibility="{Binding HasPortalEvents, Converter={StaticResource BoolToVis}, ConverterParameter=Invert}"/>
+                                           Visibility="{Binding NoPortalEvents, Converter={StaticResource BoolToVis}}"/>
 
                                 <TextBlock Text="CẬP NHẬT" FontFamily="{StaticResource HeadFont}"
                                            FontWeight="ExtraBold" FontSize="18" Margin="0,8,0,8"/>
@@ -1006,7 +1006,7 @@
                                 </ItemsControl>
                                 <TextBlock Text="CHƯA CÓ BẢN CẬP NHẬT CÔNG KHAI" Margin="0,0,0,10"
                                            FontSize="11" Foreground="{StaticResource MutedBrush}"
-                                           Visibility="{Binding HasPortalUpdates, Converter={StaticResource BoolToVis}, ConverterParameter=Invert}"/>
+                                           Visibility="{Binding NoPortalUpdates, Converter={StaticResource BoolToVis}}"/>
                             </StackPanel>
                         </ScrollViewer>
                     </ContentControl>

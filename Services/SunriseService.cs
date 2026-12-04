@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO.Compression;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
@@ -36,20 +37,54 @@ public sealed class SunriseService
         return client;
     }
 
-    public static string DefaultLauncherPath => Path.Combine(
+    private static string PortableRuntimeRoot => Path.Combine(AppPaths.Root, "sunrise-runtime");
+    private static string PortableCurrentFile => Path.Combine(PortableRuntimeRoot, "current.txt");
+    private static string LegacyLauncherPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "Programs", "Sunrise Launcher", "sunrise-launcher.exe");
 
-    public static string? FindLauncher(string? savedPath = null)
+    public static string DefaultLauncherPath => GetPortableLauncherPath() ?? LegacyLauncherPath;
+
+    private static string? GetPortableLauncherPath()
     {
-        if (!string.IsNullOrWhiteSpace(savedPath) && File.Exists(savedPath))
-            return Path.GetFullPath(savedPath);
-        return File.Exists(DefaultLauncherPath) ? DefaultLauncherPath : null;
+        try
+        {
+            if (!File.Exists(PortableCurrentFile)) return null;
+            var relative = File.ReadAllText(PortableCurrentFile).Trim();
+            if (string.IsNullOrWhiteSpace(relative) || Path.IsPathRooted(relative) ||
+                relative.Contains("..", StringComparison.Ordinal))
+                return null;
+
+            var root = Path.GetFullPath(PortableRuntimeRoot) + Path.DirectorySeparatorChar;
+            var candidate = Path.GetFullPath(Path.Combine(PortableRuntimeRoot, relative));
+            if (!candidate.StartsWith(root, StringComparison.OrdinalIgnoreCase) || !File.Exists(candidate))
+                return null;
+            return candidate;
+        }
+        catch
+        {
+            return null;
+        }
     }
 
-    public async Task<string> InstallOfficialLauncherAsync(Action<string>? log, CancellationToken ct)
+    public static string? FindLauncher(string? savedPath = null)
     {
-        log?.Invoke("Đang tìm bản Sunrise Launcher Windows x64 ổn định mới nhất...");
+        // Prefer the KittyDy0-managed portable copy, but keep compatibility with an existing
+        // official per-user install or a path saved by an older KittyDy0 build.
+        if (GetPortableLauncherPath() is { } portable)
+            return portable;
+        if (!string.IsNullOrWhiteSpace(savedPath) && File.Exists(savedPath))
+            return Path.GetFullPath(savedPath);
+        return File.Exists(LegacyLauncherPath) ? LegacyLauncherPath : null;
+    }
+
+    /// <summary>
+    /// Downloads the unchanged official Windows ZIP and runs it in portable form from KittyDy0's
+    /// data folder. No setup.exe, registry entry, Start-menu shortcut or admin permission is used.
+    /// </summary>
+    public async Task<string> DownloadPortableLauncherAsync(Action<string>? log, CancellationToken ct)
+    {
+        log?.Invoke("Đang kiểm tra bản portable Windows x64 mới nhất từ Sunrise...");
         using var releaseResponse = await Http.GetAsync(
             LauncherRepository + "/releases/latest",
             HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
@@ -58,52 +93,153 @@ public sealed class SunriseService
         await using var releaseStream = await releaseResponse.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
         using var release = await JsonDocument.ParseAsync(releaseStream, cancellationToken: ct).ConfigureAwait(false);
 
-        if (!release.RootElement.TryGetProperty("assets", out var assets) || assets.ValueKind != JsonValueKind.Array)
-            throw new InvalidDataException("GitHub không trả về danh sách tệp cài Sunrise Launcher.");
+        var root = release.RootElement;
+        var versionTag = TryString(root, "tag_name");
+        if (string.IsNullOrWhiteSpace(versionTag) ||
+            !Regex.IsMatch(versionTag, @"^[A-Za-z0-9._-]+$"))
+            throw new InvalidDataException("GitHub không trả về mã phiên bản Sunrise hợp lệ.");
 
-        var installerUrl = FindAssetUrl(assets, "sunrise-launcher-setup.exe");
+        if (!root.TryGetProperty("assets", out var assets) || assets.ValueKind != JsonValueKind.Array)
+            throw new InvalidDataException("GitHub không trả về danh sách tệp Sunrise.");
+
+        const string archiveName = "sunrise-launcher-windows-x64.zip";
+        var archiveUrl = FindAssetUrl(assets, archiveName);
         var sumsUrl = FindAssetUrl(assets, "SHA256SUMS");
-        if (installerUrl == null || sumsUrl == null)
-            throw new InvalidDataException("Bản phát hành Sunrise mới nhất thiếu installer Windows hoặc SHA256SUMS.");
+        if (archiveUrl == null || sumsUrl == null)
+            throw new InvalidDataException("Bản phát hành Sunrise mới nhất thiếu ZIP portable Windows hoặc SHA256SUMS.");
+
+        var currentPath = GetPortableLauncherPath();
+        var currentVersion = ReadPortableVersion(currentPath);
+        if (currentPath != null && string.Equals(currentVersion, versionTag, StringComparison.OrdinalIgnoreCase))
+        {
+            log?.Invoke($"Đã có Sunrise portable {versionTag}; dùng lại bản hiện có.");
+            return currentPath;
+        }
 
         var cacheDir = Path.Combine(AppPaths.Cache, "sunrise");
         Directory.CreateDirectory(cacheDir);
-        var installerPath = Path.Combine(cacheDir, "sunrise-launcher-setup.exe");
+        Directory.CreateDirectory(PortableRuntimeRoot);
+        var archivePath = Path.Combine(cacheDir, archiveName);
         var sumsPath = Path.Combine(cacheDir, "SHA256SUMS");
 
-        log?.Invoke("Đang tải bộ cài chính thức từ sunrise-org/sunrise-launcher...");
-        await DownloadFileAsync(installerUrl, installerPath, ct).ConfigureAwait(false);
+        log?.Invoke("Đang tải ZIP portable chính thức (không phải bộ cài)...");
+        await DownloadFileAsync(archiveUrl, archivePath, ct).ConfigureAwait(false);
         await DownloadFileAsync(sumsUrl, sumsPath, ct).ConfigureAwait(false);
 
-        var expected = FindSha256(await File.ReadAllTextAsync(sumsPath, ct).ConfigureAwait(false),
-            "sunrise-launcher-setup.exe");
+        var expected = FindSha256(await File.ReadAllTextAsync(sumsPath, ct).ConfigureAwait(false), archiveName);
         if (expected == null)
-            throw new InvalidDataException("SHA256SUMS của Sunrise không có checksum cho installer Windows.");
+            throw new InvalidDataException("SHA256SUMS không có checksum cho ZIP portable Windows.");
 
-        await using (var input = File.OpenRead(installerPath))
+        await using (var input = File.OpenRead(archivePath))
         {
             var actual = Convert.ToHexString(await SHA256.HashDataAsync(input, ct).ConfigureAwait(false));
             if (!CryptographicOperations.FixedTimeEquals(
                     Convert.FromHexString(actual), Convert.FromHexString(expected)))
-                throw new InvalidDataException("Checksum installer Sunrise không khớp SHA256SUMS. Đã dừng cài đặt.");
+                throw new InvalidDataException("Checksum ZIP Sunrise không khớp SHA256SUMS. Đã dừng giải nén.");
         }
 
-        log?.Invoke("Checksum khớp. Đang cài Sunrise Launcher vào LocalAppData (không cần quyền Admin)...");
-        using var setup = StartCli(installerPath, new[] { "setup", "--quiet" });
-        var outputTask = setup.StandardOutput.ReadToEndAsync();
-        var errorTask = setup.StandardError.ReadToEndAsync();
-        await setup.WaitForExitAsync(ct).ConfigureAwait(false);
-        var output = await outputTask.ConfigureAwait(false);
-        var error = await errorTask.ConfigureAwait(false);
-        if (setup.ExitCode != 0)
-            throw new InvalidOperationException(FormatProcessError(setup.ExitCode, output, error));
+        var staging = Path.Combine(PortableRuntimeRoot, ".staging-" + Guid.NewGuid().ToString("N"));
+        var target = Path.Combine(PortableRuntimeRoot, versionTag);
+        try
+        {
+            Directory.CreateDirectory(staging);
+            ExtractZipSafely(archivePath, staging, ct);
 
-        var installedPath = FindLauncher();
-        if (installedPath == null)
-            throw new FileNotFoundException("Bộ cài kết thúc nhưng không tìm thấy sunrise-launcher.exe trong thư mục cài mặc định.");
+            var executables = Directory.GetFiles(staging, "sunrise-launcher.exe", SearchOption.AllDirectories);
+            if (executables.Length != 1)
+                throw new InvalidDataException("ZIP Sunrise không chứa đúng một sunrise-launcher.exe.");
 
-        log?.Invoke("Đã cài Sunrise Launcher: " + installedPath);
-        return installedPath;
+            var relativeExe = Path.GetRelativePath(staging, executables[0]);
+            var notice = string.Join(Environment.NewLine, new[]
+            {
+                "Required Notice: Copyright The Sunrise contributors (https://github.com/sunrise-org/sunrise-launcher)",
+                "Sunrise Launcher portable is downloaded unchanged from its official GitHub release.",
+                $"Version: {versionTag}",
+                $"License: https://github.com/sunrise-org/sunrise-launcher/blob/{versionTag}/LICENSE",
+                "Source: https://github.com/sunrise-org/sunrise-launcher",
+                ""
+            });
+            await File.WriteAllTextAsync(Path.Combine(staging, "THIRD_PARTY_NOTICES.txt"), notice, ct)
+                .ConfigureAwait(false);
+
+            if (Directory.Exists(target))
+                Directory.Delete(target, recursive: true);
+            Directory.Move(staging, target);
+
+            var installedExe = Path.GetFullPath(Path.Combine(target, relativeExe));
+            if (!File.Exists(installedExe))
+                throw new FileNotFoundException("Không tìm thấy Sunrise Launcher sau khi giải nén.");
+
+            var pointerRelative = Path.GetRelativePath(PortableRuntimeRoot, installedExe);
+            var pointerTemp = PortableCurrentFile + ".tmp";
+            await File.WriteAllTextAsync(pointerTemp, pointerRelative, ct).ConfigureAwait(false);
+            File.Move(pointerTemp, PortableCurrentFile, overwrite: true);
+
+            log?.Invoke($"Đã tải Sunrise portable {versionTag} vào thư mục dữ liệu KittyDy0 (không cài vào Windows).");
+            return installedExe;
+        }
+        catch
+        {
+            try { if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true); } catch { }
+            throw;
+        }
+    }
+
+    private static string? ReadPortableVersion(string? launcherPath)
+    {
+        if (string.IsNullOrWhiteSpace(launcherPath)) return null;
+        try
+        {
+            var current = Path.GetFullPath(launcherPath);
+            var root = Path.GetFullPath(PortableRuntimeRoot) + Path.DirectorySeparatorChar;
+            if (!current.StartsWith(root, StringComparison.OrdinalIgnoreCase)) return null;
+            return Directory.GetParent(current)?.Name;
+        }
+        catch { return null; }
+    }
+
+    private static void ExtractZipSafely(string archivePath, string destination, CancellationToken ct)
+    {
+        var root = Path.GetFullPath(destination) + Path.DirectorySeparatorChar;
+        long totalExpanded = 0;
+        const long maxExpandedBytes = 512L * 1024 * 1024;
+
+        using var archive = ZipFile.OpenRead(archivePath);
+        foreach (var entry in archive.Entries)
+        {
+            ct.ThrowIfCancellationRequested();
+
+            // Refuse symbolic links and absolute/traversal paths from an untrusted archive.
+            var unixType = (entry.ExternalAttributes >> 16) & 0xF000;
+            if (unixType == 0xA000)
+                throw new InvalidDataException("ZIP Sunrise chứa symbolic link; đã dừng giải nén.");
+
+            var normalized = entry.FullName.Replace('\\', '/');
+            if (normalized.StartsWith("/", StringComparison.Ordinal) ||
+                Regex.IsMatch(normalized, @"^[A-Za-z]:"))
+                throw new InvalidDataException("ZIP Sunrise chứa đường dẫn tuyệt đối; đã dừng giải nén.");
+
+            var outputPath = Path.GetFullPath(Path.Combine(destination,
+                normalized.Replace('/', Path.DirectorySeparatorChar)));
+            if (!outputPath.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("ZIP Sunrise chứa đường dẫn thoát khỏi thư mục; đã dừng giải nén.");
+
+            totalExpanded += entry.Length;
+            if (totalExpanded > maxExpandedBytes)
+                throw new InvalidDataException("ZIP Sunrise vượt quá giới hạn giải nén an toàn.");
+
+            if (normalized.EndsWith("/", StringComparison.Ordinal))
+            {
+                Directory.CreateDirectory(outputPath);
+                continue;
+            }
+
+            var parent = Path.GetDirectoryName(outputPath);
+            if (!string.IsNullOrWhiteSpace(parent)) Directory.CreateDirectory(parent);
+            using var source = entry.Open();
+            using var target = new FileStream(outputPath, FileMode.Create, FileAccess.Write, FileShare.None);
+            source.CopyTo(target);
+        }
     }
 
     public async Task<IReadOnlyList<SunriseBuildOption>> GetBuildsAsync(

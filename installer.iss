@@ -27,6 +27,7 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription:
 [Files]
 Source: "publish\KittyDy0Launcher.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "Assets\icon.ico"; DestDir: "{app}"; Flags: ignoreversion
+Source: "publish\sunrise-cli.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\KittyDy0 Launcher"; Filename: "{app}\KittyDy0Launcher.exe"; IconFilename: "{app}\icon.ico"

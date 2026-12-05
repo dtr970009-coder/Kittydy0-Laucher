@@ -34,6 +34,7 @@ public partial class MainViewModel : ObservableObject
     private readonly ElyByAuth _ely = new();
     private readonly PortalNewsService _newsService = new();
     private readonly SunriseService _sunriseService = new();
+    private readonly HorizonRustService _horizonRustService = new();
     private int _sunriseBuildLoadStamp;
 
     /// <summary>true = game vừa chạy, false = game đã thoát.</summary>
@@ -1172,75 +1173,66 @@ public partial class MainViewModel : ObservableObject
         _cts = new CancellationTokenSource();
         try
         {
-            SunriseStatus = "Đang kiểm tra engine Minecraft Rust...";
-            StatusText = "Đang chuẩn bị Minecraft Rust...";
-            var launcherPath = SunriseService.FindLauncher(inst.SunriseLauncherPath);
-            if (launcherPath == null)
+            MSession? microsoftSession = null;
+            var offlineName = PlayerName.Trim();
+
+            if (CurrentAuth == AuthMode.ElyBy)
+                throw new InvalidOperationException("Minecraft Rust hiện hỗ trợ chung tài khoản Microsoft và Offline. Ely.by chưa có giao thức đăng nhập tương thích.");
+
+            if (CurrentAuth == AuthMode.Offline &&
+                !Regex.IsMatch(offlineName, "^[A-Za-z0-9_]{3,16}$"))
+                throw new InvalidOperationException("Tên Offline phải dài 3–16 ký tự: chữ, số hoặc dấu gạch dưới.");
+
+            if (CurrentAuth == AuthMode.Microsoft)
             {
-                SunriseStatus = "Lần đầu: đang tải engine Sunrise portable...";
-                launcherPath = await _sunriseService.DownloadPortableLauncherAsync(AppendLog, _cts.Token);
-                Progress = 20;
+                if (_ms == null)
+                    throw new AuthException("Đăng nhập Microsoft không khả dụng. Xem tab Nhật ký.");
+                SunriseStatus = "Đang làm mới phiên Microsoft từ tài khoản KittyDy0...";
+                var resolved = await ResolveSessionAsync(offlineName, _cts.Token);
+                microsoftSession = resolved.Session;
+                offlineName = microsoftSession.Username ?? offlineName;
             }
 
-            inst.SunriseLauncherPath = launcherPath;
-            inst.IsInstalled = true;
+            SunriseStatus = "Đang kiểm tra engine Minecraft Rust...";
+            StatusText = "Đang chuẩn bị Minecraft Rust...";
             if (string.IsNullOrWhiteSpace(inst.SunriseProfileName))
                 inst.SunriseProfileName = $"KittyDy0-{inst.Id}";
-            FlushSave();
-            IsSunriseLauncherInstalled = true;
 
-            SunriseStatus = "Đang tìm bản Stable phù hợp cho máy...";
-            var builds = await _sunriseService.GetBuildsAsync(launcherPath, _cts.Token);
-            SunriseBuilds.Clear();
-            foreach (var item in builds) SunriseBuilds.Add(item);
-            FilterSunriseBuilds();
-
-            // Giữ bản đã ghim cho instance đang dùng. Instance mới tự chọn Stable mới nhất.
-            var build = builds.FirstOrDefault(x =>
-                    string.Equals(x.Tag, inst.SunriseBuildTag, StringComparison.OrdinalIgnoreCase) &&
-                    (x.IsAvailable || x.IsInstalled))
-                ?? builds.FirstOrDefault(x => x.Channel == "Stable" && (x.IsAvailable || x.IsInstalled))
-                ?? builds.FirstOrDefault(x => x.Channel == "Nightly" && (x.IsAvailable || x.IsInstalled));
-
-            if (build == null)
-                throw new InvalidOperationException("Hiện chưa có bản Minecraft Rust tương thích Windows x64 để tải. Hãy thử lại sau.");
-
-            inst.SunriseBuildTag = build.Tag;
-            SelectedSunriseBuild = build;
-            FlushSave();
-            Progress = Math.Max(Progress, 35);
-
-            SunriseStatus = $"Đang tự cài và chuẩn bị {build.Channel} · {build.Tag}...";
-            await _sunriseService.InstallAndSelectBuildAsync(
-                launcherPath,
-                build.Tag,
-                inst.SunriseProfileName,
+            var build = await _horizonRustService.EnsureReadyAsync(
+                inst,
+                offlineName,
+                microsoftSession != null,
                 AppendLog,
-                ShowSunriseVerificationCode,
+                message => SunriseStatus = message,
                 _cts.Token);
 
-            Progress = 90;
-            SunriseStatus = "Đã chuẩn bị xong. Đang khởi chạy Minecraft Rust...";
-            AppendLog($"=== Chạy Minecraft Rust {build.Tag} · {inst.SunriseProfileName} ===");
-            var process = _sunriseService.StartGame(launcherPath, inst.SunriseProfileName, AppendLog);
-            _game = process;
-
-            inst.LastPlayed = DateTime.Now;
+            inst.SunriseBuildTag = build;
             inst.IsInstalled = true;
+            FlushSave();
+            Progress = 90;
+
+            SunriseStatus = microsoftSession != null
+                ? "Đã xác nhận phiên Microsoft. Đang mở Minecraft Rust..."
+                : "Đang mở Minecraft Rust bằng tài khoản Offline...";
+            AppendLog($"=== Chạy Minecraft Rust {build} · {offlineName} [{(microsoftSession != null ? "Microsoft" : "Offline")}] ===");
+
+            var process = _horizonRustService.StartGame(inst, offlineName, microsoftSession, AppendLog);
+            _game = process;
+            inst.LastPlayed = DateTime.Now;
             _dirty.Add(inst);
             FlushSave();
 
             IsGameRunning = true;
             Progress = 100;
-            StatusText = $"Minecraft Rust {build.Tag} đang chạy.";
-            SunriseStatus = $"Đang chơi · {build.Tag}";
+            StatusText = $"Minecraft Rust {build} đang chạy.";
+            SunriseStatus = $"Đang chơi · {build} · {(microsoftSession != null ? "Microsoft" : "Offline")}";
             GameStateChanged?.Invoke(true);
             process.Exited += (_, _) => Ui(() => OnGameExited(process));
             if (process.HasExited) OnGameExited(process);
         }
         catch (OperationCanceledException)
         {
-            StatusText = "Đã hủy quá trình tải hoặc khởi chạy Minecraft Rust.";
+            StatusText = "Đã hủy quá trình chuẩn bị hoặc khởi chạy Minecraft Rust.";
             SunriseStatus = "Đã hủy. Bạn có thể bấm Tải & chơi để tiếp tục.";
         }
         catch (Exception ex)

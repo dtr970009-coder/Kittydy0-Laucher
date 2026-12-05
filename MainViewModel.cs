@@ -1176,6 +1176,14 @@ public partial class MainViewModel : ObservableObject
             MSession? microsoftSession = null;
             var offlineName = PlayerName.Trim();
 
+            // Tránh lỗi ngay lần chạy đầu nếu người chơi chưa nhập tên Offline.
+            // "Player" là tên hợp lệ theo quy tắc Minecraft và được lưu lại vào cấu hình.
+            if (CurrentAuth == AuthMode.Offline && offlineName.Length == 0)
+            {
+                offlineName = "Player";
+                PlayerName = offlineName;
+            }
+
             if (CurrentAuth == AuthMode.ElyBy)
                 throw new InvalidOperationException("Minecraft Rust hiện hỗ trợ chung tài khoản Microsoft và Offline. Ely.by chưa có giao thức đăng nhập tương thích.");
 

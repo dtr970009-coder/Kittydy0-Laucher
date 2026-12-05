@@ -1109,7 +1109,7 @@ public partial class MainViewModel : ObservableObject
         var inst = SelectedInstance;
         if (inst == null) return;
 
-        // Sunrise là game/launcher Rust riêng, không đi qua CmlLib hoặc đăng nhập Java của launcher này.
+        // Minecraft Rust dùng cùng lựa chọn tài khoản Microsoft/Offline của KittyDy0.
         if (inst.IsSunrise)
         {
             await StartSunriseGameAsync(inst);

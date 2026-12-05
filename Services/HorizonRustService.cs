@@ -71,16 +71,12 @@ public sealed class HorizonRustService
             throw new InvalidOperationException(
                 "Máy chưa có Minecraft Java Edition 26.3. Hãy mở Minecraft Launcher chính thức, cài phiên bản 26.3 và vào game một lần để tải đủ tệp 26.3.json và 26.3.jar. Sau đó quay lại KittyDy0 và bấm Tải & chơi Rust. Horizon không tự tạo hoặc tải thay bản game Java mà bạn cần sở hữu.");
 
-        // The Horizon preparer requires a Java 25 JDK. If the machine has no suitable JDK,
-        // install Microsoft's JDK 25 and point Sunrise at its home directory.
-        if (statusOutput.Contains("missing: no Java runtime found", StringComparison.OrdinalIgnoreCase) ||
-            Regex.IsMatch(statusOutput, @"(?im)^\s*old Java\b"))
-        {
-            status?.Invoke("Đang kiểm tra và chuẩn bị JDK 25...");
-            var javaHome = await EnsureJdk25HomeAsync(log, status, ct).ConfigureAwait(false);
-            WriteConfig(instance, playerName, microsoft, javaHome);
-            statusOutput = await RunCliAsync(new[] { "status" }, log, ct).ConfigureAwait(false);
-        }
+        // Always verify that Java 25 is a full JDK, not merely a JRE. The CLI's
+        // status command accepts a Java 25 runtime, but Horizon's preparer needs javac.
+        status?.Invoke("Đang kiểm tra JDK 25 (cần javac để chuẩn bị Horizon)...");
+        var javaHome = await EnsureJdk25HomeAsync(log, status, ct).ConfigureAwait(false);
+        WriteConfig(instance, playerName, microsoft, javaHome);
+        statusOutput = await RunCliAsync(new[] { "status" }, log, ct).ConfigureAwait(false);
 
         if (statusOutput.Contains("needs preparing:", StringComparison.OrdinalIgnoreCase))
         {

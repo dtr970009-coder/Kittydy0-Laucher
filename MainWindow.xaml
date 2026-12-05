@@ -541,7 +541,7 @@
                                         <TextBlock Text="Minecraft Rust · Sunrise" FontFamily="{StaticResource HeadFont}"
                                                    FontWeight="ExtraBold" FontSize="22"/>
                                         <TextBlock Margin="0,8,0,14" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"
-                                                   Text="Quản lý build Minecraft 26.3 viết bằng Rust ngay trong KittyDy0 Launcher. Sunrise được tải ở dạng portable vào thư mục dữ liệu KittyDy0, không chạy bộ cài riêng; mỗi instance có một profile Sunrise riêng."/>
+                                                   Text="Chạy Minecraft Rust qua Horizon ngay trong KittyDy0. Engine Rust hỗ trợ dùng chung lựa chọn tài khoản ở tab Tài khoản: Microsoft hoặc Offline, không cần đăng nhập lại trong một launcher khác."/>
                                         <TextBlock Text="Tên instance" Style="{StaticResource Label}"/>
                                         <TextBox Style="{StaticResource PillTextBox}"
                                                  Text="{Binding SelectedInstance.Name, UpdateSourceTrigger=PropertyChanged}"/>
@@ -554,7 +554,7 @@
 
                                         <TextBlock Margin="0,10,0,12" TextWrapping="Wrap"
                                                    Foreground="{StaticResource MutedBrush}"
-                                                   Text="Bạn không cần tự cài Sunrise, chọn kênh hay tìm phiên bản. KittyDy0 tự tải engine, chọn bản Stable phù hợp, chuẩn bị tài nguyên và mở game. Lần đầu chỉ cần xác nhận tài khoản Microsoft sở hữu Minecraft Java."/>
+                                                   Text="KittyDy0 tự tải build Horizon, chuẩn bị tài nguyên từ Minecraft Java 26.3 đã cài trên máy và mở game. Chế độ Microsoft dùng phiên đăng nhập hiện tại của KittyDy0; Offline dùng tên người chơi đã nhập ở tab Tài khoản."/>
                                         <Button Content="TẢI &amp; CHƠI MINECRAFT RUST"
                                                 Style="{StaticResource PrimaryButton}"
                                                 Margin="0,8,0,8" Padding="20,13" FontSize="15"
@@ -573,7 +573,7 @@
                                                    Text="Instance Java và Minecraft Rust dùng engine riêng. Fabric / Forge / NeoForge không chạy trong Sunrise."/>
                                         <TextBlock Margin="0,8,0,0" TextWrapping="Wrap"
                                                    Foreground="{StaticResource MutedBrush}"
-                                                   Text="KittyDy0 tích hợp không chính thức với Sunrise; không thuộc hoặc được bảo trợ bởi sunrise-org. Mã nguồn và giấy phép: github.com/sunrise-org/sunrise-launcher."/>
+                                                   Text="Chế độ Offline chỉ dùng cho chơi đơn, LAN hoặc máy chủ cho phép tài khoản Offline; máy chủ online-mode cần Microsoft hợp lệ. Horizon là dự án cộng đồng không liên kết với Mojang hoặc Microsoft."/>
                                     </StackPanel>
                                     </Grid>
                                 </ScrollViewer>

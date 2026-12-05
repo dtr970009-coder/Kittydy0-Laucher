@@ -130,6 +130,20 @@ public class JavaManager
         return null;
     }
 
+    /// <summary>
+    /// Đảm bảo có Microsoft OpenJDK/JDK đúng major. Horizon cần JDK (không chỉ JRE)
+    /// để chạy trình chuẩn bị tài nguyên.
+    /// </summary>
+    public async Task<string> EnsureMicrosoftJdkAsync(
+        int major,
+        Action<double, string>? progress,
+        CancellationToken ct)
+    {
+        if (major < 11)
+            throw new ArgumentOutOfRangeException(nameof(major), "Microsoft JDK chỉ hỗ trợ Java 11 trở lên.");
+        return await EnsureManagedAsync("microsoft", Normalize(major), progress, ct).ConfigureAwait(false);
+    }
+
     /// <summary>Thử lần lượt các nguồn tải; nguồn ưu tiên (nếu có) được thử trước.</summary>
     public async Task<string?> DownloadChainAsync(int major, string? firstVendor,
         Action<double, string>? progress, CancellationToken ct)

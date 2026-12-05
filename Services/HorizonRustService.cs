@@ -74,7 +74,7 @@ public sealed class HorizonRustService
         // The Horizon preparer requires a Java 25 JDK. If the machine has no suitable JDK,
         // install Microsoft's JDK 25 and point Sunrise at its home directory.
         if (statusOutput.Contains("missing: no Java runtime found", StringComparison.OrdinalIgnoreCase) ||
-            Regex.IsMatch(statusOutput, @"(?im)^\\s*old Java\\b"))
+            Regex.IsMatch(statusOutput, @"(?im)^\s*old Java\b"))
         {
             status?.Invoke("Đang kiểm tra và chuẩn bị JDK 25...");
             var javaHome = await EnsureJdk25HomeAsync(log, status, ct).ConfigureAwait(false);

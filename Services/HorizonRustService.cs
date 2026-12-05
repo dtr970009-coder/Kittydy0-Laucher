@@ -41,53 +41,109 @@ public sealed class HorizonRustService
         Directory.CreateDirectory(DataRoot);
         Directory.CreateDirectory(SessionsRoot);
         CleanupOldSessionFiles();
-        WriteConfig(instance, playerName, microsoft);
+        WriteConfig(instance, playerName, microsoft, null);
 
         status?.Invoke("Đang kiểm tra engine Minecraft Rust đã cài...");
-        // Kiểm tra cục bộ trước. Nếu đã có build, không gọi GitHub mỗi lần Play;
-        // điều này cũng cho phép mở game đã cài khi GitHub tạm lỗi.
         var statusOutput = await RunCliAsync(new[] { "status" }, log, ct).ConfigureAwait(false);
         var noBuild = statusOutput.Contains("none installed", StringComparison.OrdinalIgnoreCase);
         string? latestTag = null;
 
         if (noBuild)
         {
-            status?.Invoke("Chưa có engine Rust. Đang tìm build mới trên GitHub...");
-            string buildsOutput;
-            try
-            {
-                buildsOutput = await RunCliAsync(new[] { "builds" }, log, ct).ConfigureAwait(false);
-            }
-            catch (InvalidOperationException ex) when (
-                ex.Message.Contains("GitHub answered 404", StringComparison.OrdinalIgnoreCase))
-            {
-                throw new InvalidOperationException(
-                    "GitHub trả về 404 khi tìm bản Minecraft Rust. Nguồn phát hành Horizon mà Sunrise CLI đang sử dụng hiện không truy cập được; đây không phải lỗi tài khoản Microsoft/Offline. Cần cập nhật nguồn engine trước khi tải lần đầu. Chi tiết: " + ex.Message,
-                    ex);
-            }
-
+            status?.Invoke("Đang tìm build Horizon từ GitHub hoặc mirror chính thức...");
+            // --refresh bypasses any cached GitHub release list. When GitHub returns 404,
+            // the bundled CLI falls back to Horizon's signed official download mirror.
+            var buildsOutput = await RunCliAsync(new[] { "builds", "--refresh" }, log, ct).ConfigureAwait(false);
             var latest = BuildRow.Match(buildsOutput);
             latestTag = latest.Success ? latest.Groups["tag"].Value : null;
             var tag = latestTag ?? "latest";
-            status?.Invoke($"Đang tải build Rust {tag}...");
+            status?.Invoke($"Đang tải engine Rust {tag}...");
             await RunCliAsync(new[] { "install", tag }, log, ct).ConfigureAwait(false);
+            statusOutput = await RunCliAsync(new[] { "status" }, log, ct).ConfigureAwait(false);
+        }
+
+        if (statusOutput.Contains("none installed", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Chưa cài được engine Horizon. Mở Nhật ký để xem lỗi tải hoặc xác minh gói.");
+
+        // Horizon cannot prepare from an arbitrary older .minecraft folder. It needs the
+        // user's own full Java Edition 26.3 installation (both the JSON and client JAR).
+        if (statusOutput.Contains("missing: no versions/26.3/26.3", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException(
+                "Máy chưa có Minecraft Java Edition 26.3. Hãy mở Minecraft Launcher chính thức, cài phiên bản 26.3 và vào game một lần để tải đủ tệp 26.3.json và 26.3.jar. Sau đó quay lại KittyDy0 và bấm Tải & chơi Rust. Horizon không tự tạo hoặc tải thay bản game Java mà bạn cần sở hữu.");
+
+        // The Horizon preparer requires a Java 25 JDK. If the machine has no suitable JDK,
+        // install Microsoft's JDK 25 and point Sunrise at its home directory.
+        if (statusOutput.Contains("missing: no Java runtime found", StringComparison.OrdinalIgnoreCase) ||
+            Regex.IsMatch(statusOutput, @"(?im)^\\s*old Java\\b"))
+        {
+            status?.Invoke("Đang kiểm tra và chuẩn bị JDK 25...");
+            var javaHome = await EnsureJdk25HomeAsync(log, status, ct).ConfigureAwait(false);
+            WriteConfig(instance, playerName, microsoft, javaHome);
             statusOutput = await RunCliAsync(new[] { "status" }, log, ct).ConfigureAwait(false);
         }
 
         if (statusOutput.Contains("needs preparing:", StringComparison.OrdinalIgnoreCase))
         {
-            status?.Invoke("Đang chuẩn bị Minecraft 26.3 từ thư mục game chính thức...");
+            status?.Invoke("Đang chuẩn bị tài nguyên Horizon từ Minecraft 26.3...");
             await RunCliAsync(new[] { "prepare" }, log, ct).ConfigureAwait(false);
             statusOutput = await RunCliAsync(new[] { "status" }, log, ct).ConfigureAwait(false);
         }
 
         if (statusOutput.Contains("none installed", StringComparison.OrdinalIgnoreCase) ||
+            statusOutput.Contains("missing: no versions/26.3/26.3", StringComparison.OrdinalIgnoreCase) ||
+            statusOutput.Contains("missing: no Java runtime found", StringComparison.OrdinalIgnoreCase) ||
+            Regex.IsMatch(statusOutput, @"(?im)^\\s*old Java\\b") ||
             statusOutput.Contains("needs preparing:", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException(
-                "Minecraft Rust chưa sẵn sàng. Kiểm tra Nhật ký; Horizon cần bản Minecraft Java 26.3 đã cài và Java 25 để chuẩn bị tài nguyên.");
+                "Horizon vẫn chưa sẵn sàng. Kiểm tra Nhật ký; cần engine đã cài, Minecraft Java 26.3 và Java 25 JDK để hoàn tất chuẩn bị.");
 
         status?.Invoke("Engine Rust đã sẵn sàng.");
         return latestTag ?? instance.SunriseBuildTag ?? "Horizon";
+    }
+
+    private async Task<string> EnsureJdk25HomeAsync(
+        Action<string>? log,
+        Action<string>? status,
+        CancellationToken ct)
+    {
+        var java = new JavaManager(message => log?.Invoke("[Java] " + message));
+        string? javaExe = null;
+        try
+        {
+            javaExe = await java.ResolveAsync(
+                25,
+                JavaSourceKind.System,
+                "",
+                (percent, message) => status?.Invoke(message),
+                ct).ConfigureAwait(false);
+        }
+        catch (InvalidOperationException)
+        {
+            // No Java 25 system installation; use the managed Microsoft JDK below.
+        }
+
+        static bool IsJdk(string? exe)
+        {
+            if (string.IsNullOrWhiteSpace(exe)) return false;
+            var bin = Path.GetDirectoryName(exe);
+            return bin != null && File.Exists(Path.Combine(bin, "javac.exe"));
+        }
+
+        if (!IsJdk(javaExe))
+        {
+            status?.Invoke("Đang tải Microsoft OpenJDK 25 (JDK)...");
+            javaExe = await java.EnsureMicrosoftJdkAsync(
+                25,
+                (percent, message) => status?.Invoke(message),
+                ct).ConfigureAwait(false);
+        }
+
+        if (!IsJdk(javaExe))
+            throw new InvalidOperationException("Không tìm thấy javac.exe trong JDK 25. Hãy cài Microsoft JDK 25 rồi thử lại.");
+
+        var javaBin = Path.GetDirectoryName(javaExe)!;
+        return Directory.GetParent(javaBin)?.FullName
+            ?? throw new InvalidOperationException("Không xác định được thư mục gốc của JDK 25.");
     }
 
     public Process StartGame(
@@ -150,7 +206,7 @@ public sealed class HorizonRustService
         }
     }
 
-    private void WriteConfig(Instance instance, string playerName, bool microsoft)
+    private void WriteConfig(Instance instance, string playerName, bool microsoft, string? javaHome)
     {
         var id = SafeInstanceId(instance.Id);
         var config = new
@@ -158,7 +214,7 @@ public sealed class HorizonRustService
             settings = new
             {
                 minecraft_dir = (string?)null,
-                java_home = (string?)null,
+                java_home = javaHome,
                 copy_sounds = true,
                 player_name = playerName,
                 account = microsoft ? "microsoft" : "offline",

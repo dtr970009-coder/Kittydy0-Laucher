@@ -43,18 +43,31 @@ public sealed class HorizonRustService
         CleanupOldSessionFiles();
         WriteConfig(instance, playerName, microsoft);
 
-        status?.Invoke("Đang kiểm tra build Minecraft Rust...");
-        var buildsOutput = await RunCliAsync(new[] { "builds" }, log, ct).ConfigureAwait(false);
+        status?.Invoke("Đang kiểm tra engine Minecraft Rust đã cài...");
+        // Kiểm tra cục bộ trước. Nếu đã có build, không gọi GitHub mỗi lần Play;
+        // điều này cũng cho phép mở game đã cài khi GitHub tạm lỗi.
         var statusOutput = await RunCliAsync(new[] { "status" }, log, ct).ConfigureAwait(false);
-        var latest = BuildRow.Match(buildsOutput);
-        var latestTag = latest.Success ? latest.Groups["tag"].Value : null;
-
         var noBuild = statusOutput.Contains("none installed", StringComparison.OrdinalIgnoreCase);
-        var latestMissing = latestTag != null &&
-            !statusOutput.Contains(latestTag, StringComparison.OrdinalIgnoreCase);
+        string? latestTag = null;
 
-        if (noBuild || latestMissing)
+        if (noBuild)
         {
+            status?.Invoke("Chưa có engine Rust. Đang tìm build mới trên GitHub...");
+            string buildsOutput;
+            try
+            {
+                buildsOutput = await RunCliAsync(new[] { "builds" }, log, ct).ConfigureAwait(false);
+            }
+            catch (InvalidOperationException ex) when (
+                ex.Message.Contains("GitHub answered 404", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException(
+                    "GitHub trả về 404 khi tìm bản Minecraft Rust. Nguồn phát hành Horizon mà Sunrise CLI đang sử dụng hiện không truy cập được; đây không phải lỗi tài khoản Microsoft/Offline. Cần cập nhật nguồn engine trước khi tải lần đầu. Chi tiết: " + ex.Message,
+                    ex);
+            }
+
+            var latest = BuildRow.Match(buildsOutput);
+            latestTag = latest.Success ? latest.Groups["tag"].Value : null;
             var tag = latestTag ?? "latest";
             status?.Invoke($"Đang tải build Rust {tag}...");
             await RunCliAsync(new[] { "install", tag }, log, ct).ConfigureAwait(false);

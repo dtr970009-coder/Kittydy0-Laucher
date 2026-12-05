@@ -118,17 +118,6 @@ if ($source -notmatch 'fn fetch_horizon_mirror_build') {
     $source = $source.Replace($helperMarker, $helper + $helperMarker)
 }
 
-$oldErrorBlock = @'
-    if !response.status().is_success() {
-        let status = response.status();
-        let hint = if status.as_u16() == 403 || status.as_u16() == 429 {
-            " (GitHub's rate limit; try again in a few minutes)"
-        } else {
-            ""
-        };
-        return Err(format!("GitHub answered {status}{hint}"));
-    }
-'@
 $newErrorBlock = @'
     if !response.status().is_success() {
         let status = response.status();
@@ -144,8 +133,12 @@ $newErrorBlock = @'
     }
 '@
 if ($source -notmatch 'return fetch_horizon_mirror_build\(data, asset_name\)') {
-    if (-not $source.Contains($oldErrorBlock)) { throw "Không tìm thấy nhánh xử lý HTTP 404 trong src/builds.rs." }
-    $source = $source.Replace($oldErrorBlock, $newErrorBlock)
+    $errorPattern = '(?s)    if !response\.status\(\)\.is_success\(\) \{\r?\n.*?return Err\(format!\("GitHub answered \{status\}\{hint\}"\)\);\r?\n    \}'
+    $updated = [regex]::Replace($source, $errorPattern, $newErrorBlock, 1)
+    if ($updated -eq $source) {
+        throw "Không tìm thấy nhánh xử lý HTTP 404 trong src/builds.rs; dừng để tránh patch sai."
+    }
+    $source = $updated
 }
 Set-Content -Path $buildsPath -Value $source -NoNewline -Encoding utf8
 Write-Host "Đã bật fallback Horizon mirror có xác minh chữ ký Ed25519 + SHA-256."

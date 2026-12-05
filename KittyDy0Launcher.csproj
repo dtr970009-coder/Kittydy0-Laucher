@@ -8,10 +8,10 @@
     <UseWPF>true</UseWPF>
     <RootNamespace>KittyDy0Launcher</RootNamespace>
     <AssemblyName>KittyDy0Launcher</AssemblyName>
-    <Version>5.2.2</Version>
-    <AssemblyVersion>5.2.2.0</AssemblyVersion>
-    <FileVersion>5.2.2.0</FileVersion>
-    <InformationalVersion>5.2.2</InformationalVersion>
+    <Version>5.2.3</Version>
+    <AssemblyVersion>5.2.3.0</AssemblyVersion>
+    <FileVersion>5.2.3.0</FileVersion>
+    <InformationalVersion>5.2.3</InformationalVersion>
     <Product>KittyDy0 Launcher</Product>
     <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
   </PropertyGroup>
@@ -23,7 +23,7 @@
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.*" />
   </ItemGroup>
 
-  <!-- Font nhúng vào exe: bỏ các file .ttf vào thư mục Fonts -->
+  <ItemGroup>\n    <Content Include="tools\\sunrise-cli.exe" Link="sunrise-cli.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />\n  </ItemGroup>\n\n  <!-- Font nhúng vào exe: bỏ các file .ttf vào thư mục Fonts -->
   <ItemGroup>
     <Using Include="System.IO" />
     <Using Include="System.Net.Http" />

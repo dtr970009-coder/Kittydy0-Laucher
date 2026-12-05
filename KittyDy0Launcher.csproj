@@ -23,7 +23,11 @@
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.*" />
   </ItemGroup>
 
-  <ItemGroup>\n    <Content Include="tools\\sunrise-cli.exe" Link="sunrise-cli.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />\n  </ItemGroup>\n\n  <!-- Font nhúng vào exe: bỏ các file .ttf vào thư mục Fonts -->
+  <ItemGroup>
+    <Content Include="tools\sunrise-cli.exe" Link="sunrise-cli.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- Font nhúng vào exe: bỏ các file .ttf vào thư mục Fonts -->
   <ItemGroup>
     <Using Include="System.IO" />
     <Using Include="System.Net.Http" />

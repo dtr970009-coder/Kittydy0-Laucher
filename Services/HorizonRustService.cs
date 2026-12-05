@@ -92,7 +92,7 @@ public sealed class HorizonRustService
         if (statusOutput.Contains("none installed", StringComparison.OrdinalIgnoreCase) ||
             statusOutput.Contains("missing: no versions/26.3/26.3", StringComparison.OrdinalIgnoreCase) ||
             statusOutput.Contains("missing: no Java runtime found", StringComparison.OrdinalIgnoreCase) ||
-            Regex.IsMatch(statusOutput, @"(?im)^\\s*old Java\\b") ||
+            Regex.IsMatch(statusOutput, @"(?im)^\s*old Java\b") ||
             statusOutput.Contains("needs preparing:", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException(
                 "Horizon vẫn chưa sẵn sàng. Kiểm tra Nhật ký; cần engine đã cài, Minecraft Java 26.3 và Java 25 JDK để hoàn tất chuẩn bị.");

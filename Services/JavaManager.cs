@@ -141,7 +141,23 @@ public class JavaManager
     {
         if (major < 11)
             throw new ArgumentOutOfRangeException(nameof(major), "Microsoft JDK chỉ hỗ trợ Java 11 trở lên.");
-        return await EnsureManagedAsync("microsoft", Normalize(major), progress, ct).ConfigureAwait(false);
+
+        major = Normalize(major);
+        var existing = FindJavaExe(ManagedDir("microsoft", major));
+        if (!string.IsNullOrWhiteSpace(existing))
+        {
+            var bin = Path.GetDirectoryName(existing);
+            if (bin != null && File.Exists(Path.Combine(bin, "javac.exe")))
+                return existing;
+
+            // A previous Auto install may have placed a JRE in this folder.
+            // Remove that incomplete runtime so the JDK archive can replace it.
+            var oldRuntime = ManagedDir("microsoft", major);
+            if (Directory.Exists(oldRuntime))
+                Directory.Delete(oldRuntime, recursive: true);
+        }
+
+        return await EnsureManagedAsync("microsoft", major, progress, ct).ConfigureAwait(false);
     }
 
     /// <summary>Thử lần lượt các nguồn tải; nguồn ưu tiên (nếu có) được thử trước.</summary>

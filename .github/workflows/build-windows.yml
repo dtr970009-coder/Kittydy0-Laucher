@@ -58,6 +58,18 @@ jobs:
           -p:IncludeAllContentForSelfExtract=true
           --output publish
 
+      - name: Stage Rust CLI into publish directory
+        shell: pwsh
+        run: |
+          if (-not (Test-Path 'tools\\sunrise-cli.exe')) {
+            throw 'Rust CLI was not staged in tools\\sunrise-cli.exe.'
+          }
+          New-Item -ItemType Directory -Force publish | Out-Null
+          Copy-Item 'tools\\sunrise-cli.exe' 'publish\\sunrise-cli.exe' -Force
+          if (-not (Test-Path 'publish\\sunrise-cli.exe')) {
+            throw 'Rust CLI copy to publish directory failed.'
+          }
+
       - name: Install Inno Setup
         run: choco install innosetup --yes --no-progress
 

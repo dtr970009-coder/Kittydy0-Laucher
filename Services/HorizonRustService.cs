@@ -69,18 +69,18 @@ public sealed class HorizonRustService
         if (statusOutput.Contains("none installed", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Chưa cài được engine Horizon. Mở Nhật ký để xem lỗi tải hoặc xác minh gói.");
 
-        // Horizon cannot prepare from an arbitrary older .minecraft folder. It needs the
-        // user's own full Java Edition 26.3 installation (both the JSON and client JAR).
-        if (statusOutput.Contains("missing: no versions/26.3/26.3", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException(
-                "Máy chưa có Minecraft Java Edition 26.3. Hãy mở Minecraft Launcher chính thức, cài phiên bản 26.3 và vào game một lần để tải đủ tệp 26.3.json và 26.3.jar. Sau đó quay lại KittyDy0 và bấm Tải & chơi Rust. Horizon không tự tạo hoặc tải thay bản game Java mà bạn cần sở hữu.");
-
         // Always verify that Java 25 is a full JDK, not merely a JRE. The CLI's
         // status command accepts a Java 25 runtime, but Horizon's preparer needs javac.
         status?.Invoke("Đang kiểm tra JDK 25 (cần javac để chuẩn bị Horizon)...");
         var javaHome = await EnsureJdk25HomeAsync(log, status, ct).ConfigureAwait(false);
         WriteConfig(instance, playerName, microsoft, javaHome);
         statusOutput = await RunCliAsync(new[] { "status" }, log, ct).ConfigureAwait(false);
+
+        // Check the game client only after installing/configuring the required JDK.
+        // This ensures a machine missing BOTH components still receives its managed JDK 25.
+        if (statusOutput.Contains("missing: no versions/26.3/26.3", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException(
+                "Đã chuẩn bị Java 25 JDK, nhưng máy chưa có Minecraft Java Edition 26.3. Hãy mở Minecraft Launcher chính thức bằng tài khoản sở hữu Java Edition, cài phiên bản 26.3 và vào game một lần; hoặc trỏ Sunrise tới thư mục .minecraft đang chứa phiên bản đó. Sau đó quay lại KittyDy0 và bấm Tải & chơi Rust.");
 
         if (statusOutput.Contains("needs preparing:", StringComparison.OrdinalIgnoreCase))
         {

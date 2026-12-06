@@ -300,7 +300,7 @@ public sealed class HorizonRustService
     {
         // Status lists the active build with a leading '*'.
         var match = Regex.Match(statusOutput,
-            @"(?m)^\\s*\\*\\s*(?<tag>[A-Za-z0-9._-]+)\\s+Minecraft\\s+26\\.3\\b");
+            @"(?m)^\s*\*\s*(?<tag>[A-Za-z0-9._-]+)\s+Minecraft\s+26\.3\b");
         if (!match.Success)
             throw new InvalidOperationException("Không xác định được build Horizon đang chọn để đặt manifest 26.3.");
 

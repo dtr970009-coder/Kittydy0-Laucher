@@ -136,6 +136,7 @@ public sealed class HorizonRustService
         var manifestJson = await manifestResponse.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
 
         string? versionUrl = null;
+        string? expectedMetadataSha1 = null;
         using (var manifest = JsonDocument.Parse(manifestJson))
         {
             foreach (var item in manifest.RootElement.GetProperty("versions").EnumerateArray())
@@ -143,6 +144,7 @@ public sealed class HorizonRustService
                 if (!string.Equals(item.GetProperty("id").GetString(), versionId, StringComparison.Ordinal))
                     continue;
                 versionUrl = item.GetProperty("url").GetString();
+                expectedMetadataSha1 = item.TryGetProperty("sha1", out var sha) ? sha.GetString() : null;
                 break;
             }
         }
@@ -150,7 +152,9 @@ public sealed class HorizonRustService
         if (string.IsNullOrWhiteSpace(versionUrl) ||
             !Uri.TryCreate(versionUrl, UriKind.Absolute, out var metadataUri) ||
             metadataUri.Scheme != Uri.UriSchemeHttps ||
-            !metadataUri.Host.EndsWith("mojang.com", StringComparison.OrdinalIgnoreCase))
+            !(metadataUri.Host.Equals("mojang.com", StringComparison.OrdinalIgnoreCase) ||
+              metadataUri.Host.EndsWith(".mojang.com", StringComparison.OrdinalIgnoreCase)) ||
+            !Regex.IsMatch(expectedMetadataSha1 ?? "", "^[A-Fa-f0-9]{40}$"))
             throw new InvalidOperationException(
                 "Mojang không cung cấp metadata HTTPS hợp lệ cho Minecraft 26.3.");
 
@@ -159,6 +163,9 @@ public sealed class HorizonRustService
             metadataUri, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
         metadataResponse.EnsureSuccessStatusCode();
         var metadataJson = await metadataResponse.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+        var metadataHash = Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(metadataJson)));
+        if (!string.Equals(metadataHash, expectedMetadataSha1, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("SHA-1 metadata Minecraft 26.3 không khớp manifest Mojang.");
 
         string clientUrl;
         string expectedSha1;

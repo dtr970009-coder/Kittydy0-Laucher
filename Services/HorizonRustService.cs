@@ -186,7 +186,8 @@ public sealed class HorizonRustService
 
         if (!Uri.TryCreate(clientUrl, UriKind.Absolute, out var clientUri) ||
             clientUri.Scheme != Uri.UriSchemeHttps ||
-            !clientUri.Host.EndsWith("mojang.com", StringComparison.OrdinalIgnoreCase) ||
+            !(clientUri.Host.Equals("mojang.com", StringComparison.OrdinalIgnoreCase) ||
+              clientUri.Host.EndsWith(".mojang.com", StringComparison.OrdinalIgnoreCase)) ||
             !Regex.IsMatch(expectedSha1, "^[A-Fa-f0-9]{40}$") ||
             expectedSize <= 0)
             throw new InvalidDataException("Metadata Vanilla 26.3 có URL, SHA-1 hoặc kích thước client không hợp lệ.");

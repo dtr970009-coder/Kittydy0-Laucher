@@ -554,7 +554,12 @@
 
                                         <TextBlock Margin="0,10,0,12" TextWrapping="Wrap"
                                                    Foreground="{StaticResource MutedBrush}"
-                                                   Text="KittyDy0 tự tải build Horizon, chuẩn bị tài nguyên từ Minecraft Java 26.3 đã cài trên máy và mở game. Chế độ Microsoft dùng phiên đăng nhập hiện tại của KittyDy0; Offline dùng tên người chơi đã nhập ở tab Tài khoản."/>
+                                                   Text="KittyDy0 tự tải build Horizon, tự chọn JDK 25 (có javac) để chuẩn bị tài nguyên và mở game. Tệp Minecraft Java 26.3 phải có sẵn trong .minecraft; chế độ Microsoft dùng phiên đăng nhập hiện tại của KittyDy0, Offline dùng tên người chơi ở tab Tài khoản."/>
+                                        <Button Content="MỞ THƯ MỤC .minecraft"
+                                                Style="{StaticResource PillButton}"
+                                                HorizontalAlignment="Left" Margin="0,0,0,10"
+                                                Padding="18,9" FontSize="13"
+                                                Command="{Binding OpenRustMinecraftFolderCommand}"/>
                                         <Button Content="TẢI &amp; CHƠI MINECRAFT RUST"
                                                 Style="{StaticResource PrimaryButton}"
                                                 Margin="0,8,0,8" Padding="20,13" FontSize="15"

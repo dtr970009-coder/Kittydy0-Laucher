@@ -23,6 +23,10 @@ public sealed class HorizonRustService
     private string SessionsRoot => Path.Combine(DataRoot, "sessions");
     public bool IsAvailable => File.Exists(CliPath);
 
+    /// <summary>Thư mục Minecraft mặc định mà Sunrise/Horizon đọc theo cấu hình hiện tại.</summary>
+    public string MinecraftDirectory => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), ".minecraft");
+
     public async Task<string> EnsureReadyAsync(
         Instance instance,
         string playerName,

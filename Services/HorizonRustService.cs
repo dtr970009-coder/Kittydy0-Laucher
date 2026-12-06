@@ -1,4 +1,5 @@
 using CmlLib.Core.Auth;
+using System.Security.Cryptography;
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
@@ -14,6 +15,15 @@ namespace KittyDy0Launcher;
 public sealed class HorizonRustService
 {
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+    private static readonly HttpClient VanillaHttp = CreateVanillaHttpClient();
+
+    private static HttpClient CreateVanillaHttpClient()
+    {
+        var client = new HttpClient { Timeout = TimeSpan.FromMinutes(30) };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("KittyDy0Launcher/1.0");
+        return client;
+    }
+
     private static readonly Regex BuildRow = new(
         @"(?m)^\s*>\s*(?<tag>[A-Za-z0-9._-]+)\s+\d+(?:\.\d+)?\s+MB",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
@@ -69,6 +79,11 @@ public sealed class HorizonRustService
         if (statusOutput.Contains("none installed", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Chưa cài được engine Horizon. Mở Nhật ký để xem lỗi tải hoặc xác minh gói.");
 
+        // Tự tải đúng Vanilla client + version JSON từ manifest Mojang vào .minecraft.
+        // Không phụ thuộc việc người dùng đã mở Minecraft Launcher trước đó hay chưa.
+        await EnsureVanillaClientAsync(log, status, ct).ConfigureAwait(false);
+        statusOutput = await RunCliAsync(new[] { "status" }, log, ct).ConfigureAwait(false);
+
         // Always verify that Java 25 is a full JDK, not merely a JRE. The CLI's
         // status command accepts a Java 25 runtime, but Horizon's preparer needs javac.
         status?.Invoke("Đang kiểm tra JDK 25 (cần javac để chuẩn bị Horizon)...");
@@ -99,6 +114,155 @@ public sealed class HorizonRustService
 
         status?.Invoke("Engine Rust đã sẵn sàng.");
         return latestTag ?? instance.SunriseBuildTag ?? "Horizon";
+    }
+
+    /// <summary>
+    /// Tải Vanilla client theo version_manifest_v2 của Mojang, kiểm tra SHA-1 và cài
+    /// đúng hai tệp mà Horizon yêu cầu: versions/26.3/26.3.json và 26.3.jar.
+    /// Không phân phối lại client; mỗi máy tự tải trực tiếp từ máy chủ Mojang.
+    /// </summary>
+    private async Task EnsureVanillaClientAsync(
+        Action<string>? log,
+        Action<string>? status,
+        CancellationToken ct)
+    {
+        const string versionId = "26.3";
+        const string manifestUrl = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
+
+        status?.Invoke("Đang lấy metadata Minecraft Vanilla 26.3 từ Mojang...");
+        using var manifestResponse = await VanillaHttp.GetAsync(
+            manifestUrl, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+        manifestResponse.EnsureSuccessStatusCode();
+        var manifestJson = await manifestResponse.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+
+        string? versionUrl = null;
+        using (var manifest = JsonDocument.Parse(manifestJson))
+        {
+            foreach (var item in manifest.RootElement.GetProperty("versions").EnumerateArray())
+            {
+                if (!string.Equals(item.GetProperty("id").GetString(), versionId, StringComparison.Ordinal))
+                    continue;
+                versionUrl = item.GetProperty("url").GetString();
+                break;
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(versionUrl) ||
+            !Uri.TryCreate(versionUrl, UriKind.Absolute, out var metadataUri) ||
+            metadataUri.Scheme != Uri.UriSchemeHttps ||
+            !metadataUri.Host.EndsWith("mojang.com", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException(
+                "Mojang không cung cấp metadata HTTPS hợp lệ cho Minecraft 26.3.");
+
+        status?.Invoke("Đang đọc metadata và kiểm tra tệp Vanilla 26.3...");
+        using var metadataResponse = await VanillaHttp.GetAsync(
+            metadataUri, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+        metadataResponse.EnsureSuccessStatusCode();
+        var metadataJson = await metadataResponse.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+
+        string clientUrl;
+        string expectedSha1;
+        long expectedSize;
+        using (var metadata = JsonDocument.Parse(metadataJson))
+        {
+            var root = metadata.RootElement;
+            var actualId = root.GetProperty("id").GetString();
+            if (!string.Equals(actualId, versionId, StringComparison.Ordinal))
+                throw new InvalidDataException(
+                    $"Metadata Mojang trả về phiên bản {actualId ?? "(trống)"}, không phải {versionId}.");
+
+            var client = root.GetProperty("downloads").GetProperty("client");
+            clientUrl = client.GetProperty("url").GetString() ?? "";
+            expectedSha1 = client.GetProperty("sha1").GetString() ?? "";
+            expectedSize = client.GetProperty("size").GetInt64();
+        }
+
+        if (!Uri.TryCreate(clientUrl, UriKind.Absolute, out var clientUri) ||
+            clientUri.Scheme != Uri.UriSchemeHttps ||
+            !clientUri.Host.EndsWith("mojang.com", StringComparison.OrdinalIgnoreCase) ||
+            !Regex.IsMatch(expectedSha1, "^[A-Fa-f0-9]{40}$") ||
+            expectedSize <= 0)
+            throw new InvalidDataException("Metadata Vanilla 26.3 có URL, SHA-1 hoặc kích thước client không hợp lệ.");
+
+        var versionDir = Path.Combine(MinecraftDirectory, "versions", versionId);
+        Directory.CreateDirectory(versionDir);
+        var jsonPath = Path.Combine(versionDir, versionId + ".json");
+        var jarPath = Path.Combine(versionDir, versionId + ".jar");
+
+        var jarIsValid = false;
+        if (File.Exists(jarPath))
+        {
+            try
+            {
+                var info = new FileInfo(jarPath);
+                if (info.Length == expectedSize)
+                {
+                    await using var existing = File.OpenRead(jarPath);
+                    var existingHash = Convert.ToHexString(
+                        await SHA1.HashDataAsync(existing, ct).ConfigureAwait(false));
+                    jarIsValid = string.Equals(existingHash, expectedSha1, StringComparison.OrdinalIgnoreCase);
+                }
+            }
+            catch (OperationCanceledException) { throw; }
+            catch (IOException ex) { log?.Invoke("[Vanilla] Không đọc được client hiện có, sẽ tải lại: " + ex.Message); }
+        }
+
+        if (!jarIsValid)
+        {
+            status?.Invoke("Đang tải Minecraft Vanilla 26.3 trực tiếp từ Mojang...");
+            log?.Invoke("[Vanilla] Download: " + clientUri.Host + " · expected " + expectedSize + " bytes");
+            var tempJar = jarPath + "." + Guid.NewGuid().ToString("N") + ".download";
+            try
+            {
+                using var response = await VanillaHttp.GetAsync(
+                    clientUri, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+                response.EnsureSuccessStatusCode();
+                await using (var source = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false))
+                await using (var destination = new FileStream(
+                    tempJar, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true))
+                {
+                    await source.CopyToAsync(destination, ct).ConfigureAwait(false);
+                    await destination.FlushAsync(ct).ConfigureAwait(false);
+                }
+
+                var downloadedInfo = new FileInfo(tempJar);
+                if (downloadedInfo.Length != expectedSize)
+                    throw new InvalidDataException(
+                        $"Minecraft 26.3 tải chưa đủ: {downloadedInfo.Length}/{expectedSize} bytes.");
+
+                await using var downloaded = File.OpenRead(tempJar);
+                var downloadedHash = Convert.ToHexString(
+                    await SHA1.HashDataAsync(downloaded, ct).ConfigureAwait(false));
+                if (!string.Equals(downloadedHash, expectedSha1, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("SHA-1 của Minecraft 26.3 không khớp metadata Mojang.");
+
+                File.Move(tempJar, jarPath, overwrite: true);
+                log?.Invoke("[Vanilla] Đã tải và xác minh SHA-1 Minecraft 26.3.");
+            }
+            finally
+            {
+                try { if (File.Exists(tempJar)) File.Delete(tempJar); } catch { }
+            }
+        }
+        else
+        {
+            log?.Invoke("[Vanilla] Minecraft 26.3 client đã có và SHA-1 hợp lệ; bỏ qua tải lại.");
+        }
+
+        var tempJson = jsonPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            await File.WriteAllTextAsync(tempJson, metadataJson, new UTF8Encoding(false), ct)
+                .ConfigureAwait(false);
+            File.Move(tempJson, jsonPath, overwrite: true);
+        }
+        finally
+        {
+            try { if (File.Exists(tempJson)) File.Delete(tempJson); } catch { }
+        }
+
+        log?.Invoke("[Vanilla] Đã đặt version JSON và client JAR tại " + versionDir);
+        status?.Invoke("Minecraft Vanilla 26.3 đã sẵn sàng trong .minecraft.");
     }
 
     private async Task<string> EnsureJdk25HomeAsync(
@@ -217,7 +381,7 @@ public sealed class HorizonRustService
         {
             settings = new
             {
-                minecraft_dir = (string?)null,
+                minecraft_dir = MinecraftDirectory,
                 java_home = javaHome,
                 copy_sounds = true,
                 player_name = playerName,

@@ -95,7 +95,7 @@ public sealed class HorizonRustService
         // This ensures a machine missing BOTH components still receives its managed JDK 25.
         if (statusOutput.Contains("missing: no versions/26.3/26.3", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException(
-                "Đã chuẩn bị Java 25 JDK, nhưng máy chưa có Minecraft Java Edition 26.3. Hãy mở Minecraft Launcher chính thức bằng tài khoản sở hữu Java Edition, cài phiên bản 26.3 và vào game một lần; hoặc trỏ Sunrise tới thư mục .minecraft đang chứa phiên bản đó. Sau đó quay lại KittyDy0 và bấm Tải & chơi Rust.");
+                $"KittyDy0 đã tải Vanilla 26.3 vào \"{MinecraftDirectory}\", nhưng Sunrise vẫn chưa nhận được file. Hãy xem các dòng [Vanilla] và [Rust] trong Nhật ký; không cần tự cài lại game ngay.");
 
         if (statusOutput.Contains("needs preparing:", StringComparison.OrdinalIgnoreCase))
         {

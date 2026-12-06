@@ -142,8 +142,12 @@ public sealed class HorizonRustService
             throw new InvalidOperationException("Không tìm thấy javac.exe trong JDK 25. Hãy cài Microsoft JDK 25 rồi thử lại.");
 
         var javaBin = Path.GetDirectoryName(javaExe)!;
-        return Directory.GetParent(javaBin)?.FullName
+        var javaHome = Directory.GetParent(javaBin)?.FullName
             ?? throw new InvalidOperationException("Không xác định được thư mục gốc của JDK 25.");
+
+        // Ghi rõ runtime được chọn để người dùng có thể kiểm tra trong Nhật ký.
+        log?.Invoke($"Đã chọn JDK 25 (có javac): {javaExe}");
+        return javaHome;
     }
 
     public Process StartGame(

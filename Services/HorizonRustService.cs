@@ -1,3 +1,4 @@
+using CmlLib.Core;
 using CmlLib.Core.Auth;
 using System.Security.Cryptography;
 using System.Diagnostics;
@@ -288,7 +289,30 @@ public sealed class HorizonRustService
         }
 
         log?.Invoke("[Vanilla] Đã đặt version JSON và client JAR tại " + versionDir);
-        status?.Invoke("Minecraft Vanilla 26.3 đã sẵn sàng trong .minecraft.");
+
+        // Horizon cần cả thư viện và asset của bản Minecraft, không chỉ client JAR.
+        // Dùng CmlLib.Core đã có sẵn trong KittyDy0 (cùng engine tải của Minecraft Java
+        // thông thường) để cài đầy đủ theo metadata Mojang và chỉ tải các tệp còn thiếu.
+        status?.Invoke("Đang kiểm tra và tải libraries/assets Minecraft 26.3...");
+        var minecraftLauncher = new MinecraftLauncher(new MinecraftPath(MinecraftDirectory));
+        minecraftLauncher.FileProgressChanged += (_, e) =>
+        {
+            var total = Math.Max(0, e.TotalTasks);
+            var done = Math.Max(0, e.ProgressedTasks);
+            status?.Invoke($"Đang tải thành phần Minecraft 26.3: {e.Name} ({done}/{total})");
+            log?.Invoke($"[Vanilla] {e.Name} ({done}/{total})");
+        };
+
+        await minecraftLauncher.InstallAsync(versionId, ct).ConfigureAwait(false);
+
+        var librariesDir = Path.Combine(MinecraftDirectory, "libraries");
+        var assetsDir = Path.Combine(MinecraftDirectory, "assets");
+        if (!Directory.Exists(librariesDir) || !Directory.Exists(assetsDir))
+            throw new DirectoryNotFoundException(
+                "CmlLib chưa tạo đủ thư mục libraries/assets cho Minecraft 26.3. Xem các dòng [Vanilla] phía trên.");
+
+        log?.Invoke("[Vanilla] CmlLib đã hoàn tất cài đặt libraries/assets Minecraft 26.3.");
+        status?.Invoke("Minecraft Vanilla 26.3 cùng libraries/assets đã sẵn sàng trong .minecraft.");
     }
 
 

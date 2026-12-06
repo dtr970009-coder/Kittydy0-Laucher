@@ -1071,6 +1071,24 @@ public partial class MainViewModel : ObservableObject
         OpenFolder(SelectedInstance.GameDir);
     }
 
+    /// <summary>Mở thư mục .minecraft mặc định dùng làm nguồn dữ liệu 26.3 cho Rust.</summary>
+    [RelayCommand]
+    private void OpenRustMinecraftFolder()
+    {
+        try
+        {
+            var dir = _horizonRustService.MinecraftDirectory;
+            Directory.CreateDirectory(dir);
+            OpenFolder(dir);
+            StatusText = "Đã mở thư mục .minecraft mặc định.";
+        }
+        catch (Exception ex)
+        {
+            AppendLog("Không mở được thư mục .minecraft: " + ex);
+            StatusText = "Không mở được thư mục .minecraft: " + ex.Message;
+        }
+    }
+
     [RelayCommand]
     private void BrowseJava()
     {

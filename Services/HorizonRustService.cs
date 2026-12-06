@@ -28,6 +28,13 @@ public sealed class HorizonRustService
         @"(?m)^\s*>\s*(?<tag>[A-Za-z0-9._-]+)\s+\d+(?:\.\d+)?\s+MB",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
+    // Horizon pins this exact Mojang package manifest for Minecraft 26.3.
+    // The regular Mojang version JSON is not interchangeable with this file.
+    private const string HorizonManifestUrl =
+        "https://piston-meta.mojang.com/v1/packages/11f1aefe473eefba0af62e3286c33b692807b2eb/26.3.json";
+    private const string HorizonManifestSha1 = "11f1aefe473eefba0af62e3286c33b692807b2eb";
+
+
     public string CliPath => Path.Combine(AppContext.BaseDirectory, "sunrise-cli.exe");
     private string DataRoot => Path.Combine(AppPaths.Root, "horizon-rust");
     private string SessionsRoot => Path.Combine(DataRoot, "sessions");
@@ -99,6 +106,10 @@ public sealed class HorizonRustService
 
         if (statusOutput.Contains("needs preparing:", StringComparison.OrdinalIgnoreCase))
         {
+            // Horizon validates its own pinned manifest, not Mojang's ordinary
+            // versions/26.3/26.3.json. Download the exact package it names in its
+            // preparation error before invoking prepare.
+            await EnsureHorizonManifestAsync(statusOutput, log, status, ct).ConfigureAwait(false);
             status?.Invoke("Đang chuẩn bị tài nguyên Horizon từ Minecraft 26.3...");
             await RunCliAsync(new[] { "prepare" }, log, ct).ConfigureAwait(false);
             statusOutput = await RunCliAsync(new[] { "status" }, log, ct).ConfigureAwait(false);
@@ -278,6 +289,56 @@ public sealed class HorizonRustService
 
         log?.Invoke("[Vanilla] Đã đặt version JSON và client JAR tại " + versionDir);
         status?.Invoke("Minecraft Vanilla 26.3 đã sẵn sàng trong .minecraft.");
+    }
+
+
+    private async Task EnsureHorizonManifestAsync(
+        string statusOutput,
+        Action<string>? log,
+        Action<string>? status,
+        CancellationToken ct)
+    {
+        // Status lists the active build with a leading '*'.
+        var match = Regex.Match(statusOutput,
+            @"(?m)^\\s*\\*\\s*(?<tag>[A-Za-z0-9._-]+)\\s+Minecraft\\s+26\\.3\\b");
+        if (!match.Success)
+            throw new InvalidOperationException("Không xác định được build Horizon đang chọn để đặt manifest 26.3.");
+
+        var buildTag = match.Groups["tag"].Value;
+        var manifestPath = Path.Combine(
+            DataRoot, "builds", buildTag, ".local", "minecraft", "26.3", "manifest.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(manifestPath)!);
+
+        status?.Invoke("Đang tải manifest Minecraft 26.3 chính thức mà Horizon yêu cầu...");
+        using var response = await VanillaHttp.GetAsync(
+            HorizonManifestUrl, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        var json = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+
+        var actualHash = Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(json)));
+        if (!string.Equals(actualHash, HorizonManifestSha1, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException(
+                "Manifest Horizon 26.3 tải về không khớp SHA-1 được Horizon ghim; đã từ chối cài đặt.");
+
+        using (var document = JsonDocument.Parse(json))
+        {
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException("Manifest Horizon 26.3 không phải JSON object.");
+        }
+
+        var tempPath = manifestPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            await File.WriteAllTextAsync(tempPath, json, new UTF8Encoding(false), ct)
+                .ConfigureAwait(false);
+            File.Move(tempPath, manifestPath, overwrite: true);
+        }
+        finally
+        {
+            try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { }
+        }
+
+        log?.Invoke("[Horizon] Đã tải và xác minh manifest 26.3 theo SHA-1 Horizon tại " + manifestPath);
     }
 
     private async Task<string> EnsureJdk25HomeAsync(

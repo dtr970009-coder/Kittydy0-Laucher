@@ -238,9 +238,16 @@ public sealed class HorizonRustService
                     throw new InvalidDataException(
                         $"Minecraft 26.3 tải chưa đủ: {downloadedInfo.Length}/{expectedSize} bytes.");
 
-                await using var downloaded = File.OpenRead(tempJar);
-                var downloadedHash = Convert.ToHexString(
-                    await SHA1.HashDataAsync(downloaded, ct).ConfigureAwait(false));
+                // Đóng stream trước khi đổi tên file. Trên Windows, File.OpenRead giữ
+                // handle không cho phép xóa/đổi tên; gọi File.Move trong cùng scope sẽ
+                // gây IOException "file is being used by another process".
+                string downloadedHash;
+                await using (var downloaded = File.OpenRead(tempJar))
+                {
+                    downloadedHash = Convert.ToHexString(
+                        await SHA1.HashDataAsync(downloaded, ct).ConfigureAwait(false));
+                }
+
                 if (!string.Equals(downloadedHash, expectedSha1, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException("SHA-1 của Minecraft 26.3 không khớp metadata Mojang.");
 

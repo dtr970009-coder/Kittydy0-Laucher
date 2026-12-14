@@ -586,10 +586,10 @@
                         </ContentControl>
                     </Grid>
 
-                    <!-- ========== Tải về: Mods / Resource Pack / Modpack (Modrinth, CurseForge) ========== -->
+                    <!-- ========== Tải về: danh sách cuộn + khung chi tiết chia đôi ========== -->
                     <Grid x:Name="PageMods" Visibility="Collapsed">
                         <Grid.Resources>
-                            <!-- Ảnh đại diện: có ảnh thì hiện ảnh, thiếu ảnh hoặc tải lỗi thì hiện ô chữ cái màu (luôn đồng đều) -->
+                            <!-- Ảnh đại diện của mod: luôn có ô thay thế nếu thiếu ảnh -->
                             <DataTemplate x:Key="ModIconTemplate">
                                 <Grid Width="56" Height="56">
                                     <Border CornerRadius="14" Background="{Binding PlaceholderBrush}"
@@ -613,9 +613,15 @@
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1.65*"/>
+                                <ColumnDefinition Width="8"/>
+                                <ColumnDefinition Width="1*"/>
+                            </Grid.ColumnDefinitions>
 
-                            <!-- Chọn loại, nguồn, instance và ô tìm kiếm -->
-                            <ContentControl Grid.Row="0" Style="{StaticResource GlassCard}" Padding="20,14">
+                            <!-- Bộ lọc và tìm kiếm dùng toàn chiều ngang -->
+                            <ContentControl Grid.Row="0" Grid.ColumnSpan="3"
+                                            Style="{StaticResource GlassCard}" Padding="20,14">
                                 <StackPanel>
                                     <StackPanel Orientation="Horizontal">
                                         <RadioButton Content="Mods" GroupName="modcat" Style="{StaticResource SegmentRadio}"
@@ -694,14 +700,21 @@
                                 </StackPanel>
                             </ContentControl>
 
-                            <!-- Kết quả: mỗi thẻ có nút Tải về và nút Chi tiết -->
-                            <ContentControl Grid.Row="1" Style="{StaticResource GlassCard}" Margin="0,14,0,0" Padding="14,10">
+                            <!-- Danh sách mod: cột trái rộng, cuộn độc lập và tận dụng toàn bộ chiều cao -->
+                            <ContentControl Grid.Row="1" Grid.Column="0"
+                                            Style="{StaticResource GlassCard}" Margin="0,14,0,0" Padding="10,8">
                                 <ListBox Style="{StaticResource PlainList}" ItemsSource="{Binding ModResults}"
+                                         MinHeight="0"
                                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                         ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                         ScrollViewer.CanContentScroll="True"
+                                         ScrollViewer.PanningMode="VerticalOnly"
+                                         VirtualizingPanel.IsVirtualizing="True"
+                                         VirtualizingPanel.VirtualizationMode="Recycling"
                                          HorizontalContentAlignment="Stretch">
                                     <ListBox.ItemTemplate>
                                         <DataTemplate>
-                                            <Grid Margin="4,8">
+                                            <Grid Margin="4,5">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="Auto"/>
                                                     <ColumnDefinition Width="*"/>
@@ -709,27 +722,27 @@
                                                 </Grid.ColumnDefinitions>
                                                 <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ModIconTemplate}"
                                                                 VerticalAlignment="Top"/>
-                                                <StackPanel Grid.Column="1" Margin="14,0,12,0">
-                                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="15"
+                                                <StackPanel Grid.Column="1" Margin="12,0,10,0">
+                                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="14"
                                                                TextTrimming="CharacterEllipsis"/>
-                                                    <TextBlock Text="{Binding Subtitle}" FontSize="12" Margin="0,2,0,0"
+                                                    <TextBlock Text="{Binding Subtitle}" FontSize="11.5" Margin="0,2,0,0"
                                                                Foreground="{StaticResource SunBrush}" TextTrimming="CharacterEllipsis"/>
-                                                    <TextBlock Text="{Binding Description}" FontSize="12" Margin="0,4,0,0"
+                                                    <TextBlock Text="{Binding Description}" FontSize="11.5" Margin="0,4,0,0"
                                                                Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
-                                                               MaxHeight="34" TextTrimming="CharacterEllipsis"/>
-                                                    <TextBlock Text="{Binding InfoLine}" FontSize="11.5" Margin="0,5,0,0"
+                                                               MaxHeight="32" TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Text="{Binding InfoLine}" FontSize="11" Margin="0,4,0,0"
                                                                Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
-                                                    <TextBlock Text="{Binding Warning, StringFormat='⚠ {0}'}" FontSize="12"
-                                                               Margin="0,5,0,0" Foreground="#FF9F43" TextWrapping="Wrap"
+                                                    <TextBlock Text="{Binding Warning, StringFormat='⚠ {0}'}" FontSize="11.5"
+                                                               Margin="0,4,0,0" Foreground="#FF9F43" TextWrapping="Wrap"
                                                                Visibility="{Binding HasWarning, Converter={StaticResource BoolToVis}}"/>
                                                 </StackPanel>
-                                                <StackPanel Grid.Column="2" VerticalAlignment="Center" Width="118">
+                                                <StackPanel Grid.Column="2" VerticalAlignment="Center" Width="104">
                                                     <Button Content="{Binding ActionText}" Style="{StaticResource PillButton}"
-                                                            Padding="14,8" FontSize="13" Foreground="{StaticResource SunBrush}"
+                                                            Padding="10,7" FontSize="12" Foreground="{StaticResource SunBrush}"
                                                             Command="{Binding DataContext.InstallModCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
                                                             CommandParameter="{Binding}"/>
-                                                    <Button Content="Chi tiết" Margin="0,8,0,0" Style="{StaticResource PillButton}"
-                                                            Padding="14,8" FontSize="13"
+                                                    <Button Content="Chi tiết" Margin="0,6,0,0" Style="{StaticResource PillButton}"
+                                                            Padding="10,7" FontSize="12"
                                                             Command="{Binding DataContext.ShowModDetailCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
                                                             CommandParameter="{Binding}"/>
                                                 </StackPanel>
@@ -739,117 +752,141 @@
                                 </ListBox>
                             </ContentControl>
 
-                            <!-- Phân trang -->
-                            <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,12,0,0">
-                                <Button Content="←  Trước" Style="{StaticResource PillButton}" Padding="20,8" FontSize="13"
+                            <!-- Vạch chia có thể kéo để tăng/giảm diện tích danh sách -->
+                            <GridSplitter Grid.Row="1" Grid.Column="1" Width="8"
+                                          HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                                          Background="#26FFE57F" ShowsPreview="True"
+                                          ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"
+                                          Cursor="SizeWE"/>
+
+                            <!-- Khung chi tiết nằm bên phải, không còn che danh sách bằng popup toàn màn hình -->
+                            <ContentControl Grid.Row="1" Grid.Column="2"
+                                            Style="{StaticResource GlassCard}" Margin="8,14,0,0" Padding="14,12">
+                                <Grid x:Name="ModDetailOverlay">
+                                    <TextBlock Text="Chọn một mục trong danh sách rồi bấm “Chi tiết”. Thông tin phiên bản, mod loader và changelog sẽ hiện ở đây."
+                                               FontSize="13" TextWrapping="Wrap" TextAlignment="Center"
+                                               Foreground="{StaticResource MutedBrush}"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <TextBlock.Style>
+                                            <Style TargetType="{x:Type TextBlock}">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsModDetailOpen}" Value="True">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+
+                                    <Grid Visibility="{Binding IsModDetailOpen, Converter={StaticResource BoolToVis}}">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="*"/>
+                                            <RowDefinition Height="Auto"/>
+                                        </Grid.RowDefinitions>
+
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <ContentControl Content="{Binding ModDetailHit}" ContentTemplate="{StaticResource ModIconTemplate}"/>
+                                            <StackPanel Grid.Column="1" Margin="10,0" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding ModDetailHit.Title}" FontFamily="{StaticResource HeadFont}"
+                                                           FontWeight="ExtraBold" FontSize="16" TextWrapping="Wrap"/>
+                                                <TextBlock Text="{Binding ModDetailHit.Subtitle}" FontSize="11" Margin="0,2,0,0"
+                                                           Foreground="{StaticResource SunBrush}" TextWrapping="Wrap"/>
+                                            </StackPanel>
+                                            <Button Grid.Column="2" Content="Đóng" Style="{StaticResource PillButton}" Padding="10,6"
+                                                    FontSize="12" VerticalAlignment="Top" Command="{Binding CloseModDetailCommand}"/>
+                                        </Grid>
+
+                                        <ScrollViewer Grid.Row="1" Margin="0,12,0,0"
+                                                      VerticalScrollBarVisibility="Auto"
+                                                      HorizontalScrollBarVisibility="Disabled"
+                                                      PanningMode="VerticalOnly">
+                                            <StackPanel Margin="0,0,8,0">
+                                                <TextBlock Text="Đang tải chi tiết..." FontSize="12" Foreground="{StaticResource MutedBrush}"
+                                                           Visibility="{Binding IsModDetailLoading, Converter={StaticResource BoolToVis}}"/>
+                                                <TextBlock Text="{Binding ModDetail.Error}" FontSize="12" Foreground="#FF9F43" TextWrapping="Wrap"
+                                                           Visibility="{Binding ModDetail.HasError, Converter={StaticResource BoolToVis}}"/>
+                                                <TextBlock Text="{Binding ModDetail.Description}" FontSize="12" TextWrapping="Wrap"
+                                                           Foreground="{StaticResource MutedBrush}"/>
+
+                                                <TextBlock Text="Đang tải danh sách phiên bản..." FontSize="11.5" Margin="0,12,0,0"
+                                                           Foreground="{StaticResource MutedBrush}"
+                                                           Visibility="{Binding IsModVersionsLoading, Converter={StaticResource BoolToVis}}"/>
+                                                <StackPanel Margin="0,12,0,0"
+                                                            Visibility="{Binding HasModVersions, Converter={StaticResource BoolToVis}}">
+                                                    <TextBlock Text="Chọn phiên bản để cài" FontSize="11.5" Foreground="{StaticResource SunBrush}"/>
+                                                    <ComboBox Margin="0,4,0,0" Style="{StaticResource PillComboBox}"
+                                                              ItemsSource="{Binding ModVersions}" DisplayMemberPath="Display"
+                                                              SelectedItem="{Binding SelectedModVersion, Mode=TwoWay}"/>
+                                                </StackPanel>
+
+                                                <ItemsControl ItemsSource="{Binding ModDetail.Rows}" Margin="0,12,0,0">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Grid Margin="0,3">
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="105"/>
+                                                                    <ColumnDefinition Width="*"/>
+                                                                </Grid.ColumnDefinitions>
+                                                                <TextBlock Text="{Binding Label}" FontSize="11" TextWrapping="Wrap"
+                                                                           Foreground="{StaticResource MutedBrush}"/>
+                                                                <TextBlock Grid.Column="1" Text="{Binding Value}" FontSize="11.5" TextWrapping="Wrap"/>
+                                                            </Grid>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+
+                                                <StackPanel Margin="0,14,0,0"
+                                                            Visibility="{Binding ModDetail.HasChangelog, Converter={StaticResource BoolToVis}}">
+                                                    <TextBlock Text="Thông tin cập nhật" FontWeight="SemiBold" FontSize="13"
+                                                               Foreground="{StaticResource SunBrush}"/>
+                                                    <TextBlock Text="{Binding ModDetail.Changelog}" FontSize="11.5" Margin="0,6,0,0"
+                                                               TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </ScrollViewer>
+
+                                        <StackPanel Grid.Row="2" Margin="0,12,0,0">
+                                            <Button Content="Cài bản đã chọn" Style="{StaticResource PillButton}"
+                                                    Padding="12,8" FontSize="12" Foreground="{StaticResource SunBrush}"
+                                                    Command="{Binding InstallSelectedModVersionCommand}"
+                                                    Visibility="{Binding HasModVersions, Converter={StaticResource BoolToVis}}"/>
+                                            <Button Content="{Binding ModDetailHit.ActionText}" Margin="0,6,0,0"
+                                                    Style="{StaticResource PillButton}" Padding="12,8" FontSize="12"
+                                                    Command="{Binding InstallModCommand}" CommandParameter="{Binding ModDetailHit}"/>
+                                            <Button Content="Mở trang web" Margin="0,6,0,0"
+                                                    Style="{StaticResource PillButton}" Padding="12,8" FontSize="12"
+                                                    Command="{Binding OpenModPageCommand}" CommandParameter="{Binding ModDetail.PageUrl}"
+                                                    Visibility="{Binding ModDetail.HasPageUrl, Converter={StaticResource BoolToVis}}"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </Grid>
+                            </ContentControl>
+
+                            <!-- Phân trang: đặt ngay dưới danh sách bên trái -->
+                            <StackPanel Grid.Row="2" Grid.Column="0" Orientation="Horizontal"
+                                        HorizontalAlignment="Center" Margin="0,12,0,0">
+                                <Button Content="←  Trước" Style="{StaticResource PillButton}" Padding="18,7" FontSize="12"
                                         Command="{Binding PrevModPageCommand}" IsEnabled="{Binding HasPrevModPage}"/>
-                                <TextBlock Text="{Binding ModPageText}" VerticalAlignment="Center" Margin="18,0"
-                                           FontSize="14" FontWeight="SemiBold"/>
-                                <Button Content="Sau  →" Style="{StaticResource PillButton}" Padding="20,8" FontSize="13"
+                                <TextBlock Text="{Binding ModPageText}" VerticalAlignment="Center" Margin="14,0"
+                                           FontSize="13" FontWeight="SemiBold"/>
+                                <Button Content="Sau  →" Style="{StaticResource PillButton}" Padding="18,7" FontSize="12"
                                         Command="{Binding NextModPageCommand}" IsEnabled="{Binding HasNextModPage}"/>
                             </StackPanel>
 
-                            <!-- Trạng thái + tiến trình -->
-                            <StackPanel Grid.Row="3" Margin="6,10,0,0">
+                            <!-- Trạng thái và tiến trình dùng toàn chiều ngang -->
+                            <StackPanel Grid.Row="3" Grid.ColumnSpan="3" Margin="6,10,0,0">
                                 <TextBlock FontSize="13" TextWrapping="Wrap" Foreground="{StaticResource SunBrush}"
                                            Text="{Binding ModStatus}"/>
                                 <ProgressBar Margin="0,8,0,0" Style="{StaticResource GoldProgress}" Value="{Binding Progress}"
                                              Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}"/>
                             </StackPanel>
-                        </Grid>
-
-                        <!-- Cửa sổ chi tiết: phiên bản, ngày cập nhật, hỗ trợ, thông tin cập nhật... -->
-                        <Grid x:Name="ModDetailOverlay" Background="#B3000000"
-                              Visibility="{Binding IsModDetailOpen, Converter={StaticResource BoolToVis}}"
-                              MouseLeftButtonDown="ModDetailBackdrop_MouseDown">
-                            <ContentControl Style="{StaticResource GlassCard}" MaxWidth="700" MaxHeight="500" Margin="30"
-                                            HorizontalAlignment="Center" VerticalAlignment="Center" Padding="22">
-                                <Grid>
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="Auto"/>
-                                        <RowDefinition Height="*"/>
-                                        <RowDefinition Height="Auto"/>
-                                    </Grid.RowDefinitions>
-
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <ContentControl Content="{Binding ModDetailHit}" ContentTemplate="{StaticResource ModIconTemplate}"/>
-                                        <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding ModDetailHit.Title}" FontFamily="{StaticResource HeadFont}"
-                                                       FontWeight="ExtraBold" FontSize="20" TextTrimming="CharacterEllipsis"/>
-                                            <TextBlock Text="{Binding ModDetailHit.Subtitle}" FontSize="12" Margin="0,2,0,0"
-                                                       Foreground="{StaticResource SunBrush}" TextTrimming="CharacterEllipsis"/>
-                                        </StackPanel>
-                                        <Button Grid.Column="2" Content="Đóng" Style="{StaticResource PillButton}" Padding="18,8"
-                                                FontSize="13" VerticalAlignment="Top" Command="{Binding CloseModDetailCommand}"/>
-                                    </Grid>
-
-                                    <ScrollViewer Grid.Row="1" Margin="0,14,0,0" VerticalScrollBarVisibility="Auto">
-                                        <StackPanel Margin="0,0,10,0">
-                                            <TextBlock Text="Đang tải chi tiết..." FontSize="13" Foreground="{StaticResource MutedBrush}"
-                                                       Visibility="{Binding IsModDetailLoading, Converter={StaticResource BoolToVis}}"/>
-                                            <TextBlock Text="{Binding ModDetail.Error}" FontSize="13" Foreground="#FF9F43" TextWrapping="Wrap"
-                                                       Visibility="{Binding ModDetail.HasError, Converter={StaticResource BoolToVis}}"/>
-                                            <TextBlock Text="{Binding ModDetail.Description}" FontSize="13" TextWrapping="Wrap"
-                                                       Foreground="{StaticResource MutedBrush}"/>
-
-                                            <!-- Chọn đúng phiên bản muốn cài (ví dụ bản cho Minecraft 1.12.2) -->
-                                            <TextBlock Text="Đang tải danh sách phiên bản..." FontSize="12" Margin="0,12,0,0"
-                                                       Foreground="{StaticResource MutedBrush}"
-                                                       Visibility="{Binding IsModVersionsLoading, Converter={StaticResource BoolToVis}}"/>
-                                            <StackPanel Margin="0,12,0,0"
-                                                        Visibility="{Binding HasModVersions, Converter={StaticResource BoolToVis}}">
-                                                <TextBlock Text="Chọn phiên bản để cài" FontSize="12" Foreground="{StaticResource SunBrush}"/>
-                                                <ComboBox Margin="0,4,0,0" Style="{StaticResource PillComboBox}"
-                                                          ItemsSource="{Binding ModVersions}" DisplayMemberPath="Display"
-                                                          SelectedItem="{Binding SelectedModVersion, Mode=TwoWay}"/>
-                                            </StackPanel>
-
-                                            <ItemsControl ItemsSource="{Binding ModDetail.Rows}" Margin="0,12,0,0">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <Grid Margin="0,3">
-                                                            <Grid.ColumnDefinitions>
-                                                                <ColumnDefinition Width="170"/>
-                                                                <ColumnDefinition Width="*"/>
-                                                            </Grid.ColumnDefinitions>
-                                                            <TextBlock Text="{Binding Label}" FontSize="12" TextWrapping="Wrap"
-                                                                       Foreground="{StaticResource MutedBrush}"/>
-                                                            <TextBlock Grid.Column="1" Text="{Binding Value}" FontSize="13" TextWrapping="Wrap"/>
-                                                        </Grid>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-
-                                            <StackPanel Margin="0,14,0,0"
-                                                        Visibility="{Binding ModDetail.HasChangelog, Converter={StaticResource BoolToVis}}">
-                                                <TextBlock Text="Thông tin cập nhật" FontWeight="SemiBold" FontSize="14"
-                                                           Foreground="{StaticResource SunBrush}"/>
-                                                <TextBlock Text="{Binding ModDetail.Changelog}" FontSize="12.5" Margin="0,6,0,0"
-                                                           TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"/>
-                                            </StackPanel>
-                                        </StackPanel>
-                                    </ScrollViewer>
-
-                                    <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,14,0,0">
-                                        <Button Content="Cài bản đã chọn" Style="{StaticResource PillButton}"
-                                                Padding="22,9" FontSize="14" Foreground="{StaticResource SunBrush}"
-                                                Command="{Binding InstallSelectedModVersionCommand}"
-                                                Visibility="{Binding HasModVersions, Converter={StaticResource BoolToVis}}"/>
-                                        <Button Content="{Binding ModDetailHit.ActionText}" Margin="10,0,0,0" Style="{StaticResource PillButton}"
-                                                Padding="22,9" FontSize="14"
-                                                Command="{Binding InstallModCommand}" CommandParameter="{Binding ModDetailHit}"/>
-                                        <Button Content="Mở trang web" Margin="10,0,0,0" Style="{StaticResource PillButton}"
-                                                Padding="22,9" FontSize="14"
-                                                Command="{Binding OpenModPageCommand}" CommandParameter="{Binding ModDetail.PageUrl}"
-                                                Visibility="{Binding ModDetail.HasPageUrl, Converter={StaticResource BoolToVis}}"/>
-                                    </StackPanel>
-                                </Grid>
-                            </ContentControl>
                         </Grid>
                     </Grid>
 

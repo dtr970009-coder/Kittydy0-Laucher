@@ -80,6 +80,13 @@ public sealed class HorizonRustService
 
         if (statusOutput.Contains("needs preparing:", StringComparison.OrdinalIgnoreCase))
         {
+            // Horizon reads the official launcher's Maven-layout libraries but does not download
+            // missing Java libraries itself. Repair those files from the version JSON before
+            // invoking its preparer, so the user does not have to reinstall/play Minecraft elsewhere.
+            var minecraftDir = FindMinecraftDirectory(statusOutput);
+            status?.Invoke("Đang kiểm tra và bổ sung thư viện Minecraft 26.3...");
+            await EnsureMinecraftLibrariesAsync(minecraftDir, log, status, ct).ConfigureAwait(false);
+
             status?.Invoke("Đang chuẩn bị tài nguyên Horizon từ Minecraft 26.3...");
             await RunCliAsync(new[] { "prepare" }, log, ct).ConfigureAwait(false);
             statusOutput = await RunCliAsync(new[] { "status" }, log, ct).ConfigureAwait(false);
@@ -95,6 +102,167 @@ public sealed class HorizonRustService
 
         status?.Invoke("Engine Rust đã sẵn sàng.");
         return latestTag ?? instance.SunriseBuildTag ?? "Horizon";
+    }
+
+    private static readonly HttpClient MinecraftLibraryHttp = new()
+    {
+        Timeout = TimeSpan.FromMinutes(2)
+    };
+
+    private static string FindMinecraftDirectory(string statusOutput)
+    {
+        // The CLI status output includes: "ok 26.3 found at <game-folder>".
+        var match = Regex.Match(statusOutput,
+            @"(?im)^\\s*ok\\s+26\\.3 found at\\s+(.+?)\\s*$");
+        if (match.Success)
+        {
+            var path = match.Groups[1].Value.Trim().Trim('"');
+            if (Directory.Exists(path)) return Path.GetFullPath(path);
+        }
+
+        // Keep the same default location shown by the CLI on a standard Windows installation.
+        var fallback = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), ".minecraft");
+        if (Directory.Exists(fallback)) return Path.GetFullPath(fallback);
+
+        throw new DirectoryNotFoundException(
+            "Không xác định được thư mục Minecraft 26.3 từ Sunrise CLI. Hãy kiểm tra lại đường dẫn .minecraft.");
+    }
+
+    /// <summary>
+    /// Ensures every direct Maven artifact listed by the installed official 26.3 version JSON
+    /// exists and matches Mojang's SHA-1/size metadata. Only official libraries.minecraft.net
+    /// artifact URLs are accepted; downloads are written atomically under .minecraft/libraries.
+    /// </summary>
+    private async Task EnsureMinecraftLibrariesAsync(
+        string minecraftDirectory,
+        Action<string>? log,
+        Action<string>? status,
+        CancellationToken ct)
+    {
+        var versionJson = Path.Combine(minecraftDirectory, "versions", "26.3", "26.3.json");
+        if (!File.Exists(versionJson))
+            throw new FileNotFoundException(
+                "Không tìm thấy metadata Minecraft 26.3. Hãy cài 26.3 bằng Minecraft Launcher rồi thử lại.",
+                versionJson);
+
+        using var document = JsonDocument.Parse(await File.ReadAllTextAsync(versionJson, ct).ConfigureAwait(false));
+        if (!document.RootElement.TryGetProperty("libraries", out var libraries) ||
+            libraries.ValueKind != JsonValueKind.Array)
+            throw new InvalidDataException("Metadata Minecraft 26.3 không có danh sách thư viện hợp lệ.");
+
+        var librariesRoot = Path.GetFullPath(Path.Combine(minecraftDirectory, "libraries"));
+        Directory.CreateDirectory(librariesRoot);
+        var rootPrefix = librariesRoot.EndsWith(Path.DirectorySeparatorChar)
+            ? librariesRoot
+            : librariesRoot + Path.DirectorySeparatorChar;
+
+        var artifacts = new List<(string RelativePath, string Url, string Sha1, long Size)>();
+        foreach (var library in libraries.EnumerateArray())
+        {
+            ct.ThrowIfCancellationRequested();
+            if (!library.TryGetProperty("downloads", out var downloads) ||
+                !downloads.TryGetProperty("artifact", out var artifact) ||
+                artifact.ValueKind != JsonValueKind.Object)
+                continue;
+
+            var relativePath = artifact.TryGetProperty("path", out var pathValue)
+                ? pathValue.GetString() ?? ""
+                : "";
+            var url = artifact.TryGetProperty("url", out var urlValue)
+                ? urlValue.GetString() ?? ""
+                : "";
+            var sha1 = artifact.TryGetProperty("sha1", out var shaValue)
+                ? shaValue.GetString() ?? ""
+                : "";
+            var size = artifact.TryGetProperty("size", out var sizeValue) && sizeValue.TryGetInt64(out var parsedSize)
+                ? parsedSize
+                : 0L;
+
+            if (string.IsNullOrWhiteSpace(relativePath)) continue;
+            if (string.IsNullOrWhiteSpace(sha1) || sha1.Length != 40 || size <= 0)
+                throw new InvalidDataException("Metadata thiếu SHA-1 hoặc kích thước hợp lệ cho thư viện: " + relativePath);
+            if (string.IsNullOrWhiteSpace(url))
+                url = "https://libraries.minecraft.net/" +
+                      string.Join("/", relativePath.Replace('\\\\', '/').Split('/').Select(Uri.EscapeDataString));
+
+            var normalized = relativePath.Replace('/', Path.DirectorySeparatorChar)
+                                          .Replace('\\\\', Path.DirectorySeparatorChar);
+            if (Path.IsPathRooted(normalized) ||
+                normalized.Split(Path.DirectorySeparatorChar).Any(part => part == ".." || part.Length == 0))
+                throw new InvalidDataException("Đường dẫn thư viện không an toàn: " + relativePath);
+
+            var destination = Path.GetFullPath(Path.Combine(librariesRoot, normalized));
+            if (!destination.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Thư viện nằm ngoài thư mục .minecraft: " + relativePath);
+
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
+                uri.Scheme != Uri.UriSchemeHttps ||
+                !uri.Host.Equals("libraries.minecraft.net", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Nguồn tải thư viện không phải máy chủ thư viện Minecraft chính thức: " + relativePath);
+
+            artifacts.Add((relativePath, uri.AbsoluteUri, sha1, size));
+        }
+
+        var repaired = 0;
+        var checkedCount = 0;
+        foreach (var artifact in artifacts)
+        {
+            ct.ThrowIfCancellationRequested();
+            checkedCount++;
+            var destination = Path.Combine(
+                librariesRoot,
+                artifact.RelativePath.Replace('/', Path.DirectorySeparatorChar)
+                                      .Replace('\\\\', Path.DirectorySeparatorChar));
+
+            if (await IsVerifiedLibraryAsync(destination, artifact.Size, artifact.Sha1, ct).ConfigureAwait(false))
+                continue;
+
+            status?.Invoke($"Đang bổ sung thư viện Minecraft ({checkedCount}/{artifacts.Count}): {Path.GetFileName(destination)}");
+            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+            var temporary = destination + ".kittydy0-download";
+            try
+            {
+                using var response = await MinecraftLibraryHttp.GetAsync(
+                    artifact.Url, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+                response.EnsureSuccessStatusCode();
+
+                await using (var source = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false))
+                await using (var target = new FileStream(
+                    temporary, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true))
+                {
+                    await source.CopyToAsync(target, ct).ConfigureAwait(false);
+                }
+
+                if (!await IsVerifiedLibraryAsync(temporary, artifact.Size, artifact.Sha1, ct).ConfigureAwait(false))
+                    throw new InvalidDataException("Kích thước hoặc SHA-1 không khớp metadata Mojang.");
+
+                File.Move(temporary, destination, overwrite: true);
+                repaired++;
+                log?.Invoke("[Rust] Đã bổ sung thư viện Minecraft: " + artifact.RelativePath);
+            }
+            catch
+            {
+                try { if (File.Exists(temporary)) File.Delete(temporary); } catch { }
+                throw;
+            }
+        }
+
+        log?.Invoke($"[Rust] Đã kiểm tra {artifacts.Count} thư viện Minecraft 26.3; bổ sung {repaired} thư viện còn thiếu hoặc bị lỗi.");
+    }
+
+    private static async Task<bool> IsVerifiedLibraryAsync(
+        string path, long expectedSize, string expectedSha1, CancellationToken ct)
+    {
+        if (!File.Exists(path)) return false;
+        var info = new FileInfo(path);
+        if (info.Length != expectedSize) return false;
+
+        await using var stream = new FileStream(
+            path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true);
+        using var sha1 = System.Security.Cryptography.SHA1.Create();
+        var actual = Convert.ToHexString(await sha1.ComputeHashAsync(stream, ct).ConfigureAwait(false));
+        return actual.Equals(expectedSha1, StringComparison.OrdinalIgnoreCase);
     }
 
     private async Task<string> EnsureJdk25HomeAsync(

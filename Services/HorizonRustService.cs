@@ -19,7 +19,7 @@ public sealed class HorizonRustService
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     private static readonly Regex InstalledBuildRow = new(
-        @"(?m)^\\s*\\*\\s*(?<tag>[A-Za-z0-9._-]+)\\s+Minecraft\\s+26\\.3\\b",
+        @"(?m)^\s*\*\s*(?<tag>[A-Za-z0-9._-]+)\s+Minecraft\s+26\.3\b",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     public string CliPath => Path.Combine(AppContext.BaseDirectory, "sunrise-cli.exe");

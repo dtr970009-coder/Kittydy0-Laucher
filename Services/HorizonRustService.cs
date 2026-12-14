@@ -18,6 +18,10 @@ public sealed class HorizonRustService
         @"(?m)^\s*>\s*(?<tag>[A-Za-z0-9._-]+)\s+\d+(?:\.\d+)?\s+MB",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
+    private static readonly Regex InstalledBuildRow = new(
+        @"(?m)^\\s*\\*\\s*(?<tag>[A-Za-z0-9._-]+)\\s+Minecraft\\s+26\\.3\\b",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
     public string CliPath => Path.Combine(AppContext.BaseDirectory, "sunrise-cli.exe");
     private string DataRoot => Path.Combine(AppPaths.Root, "horizon-rust");
     private string SessionsRoot => Path.Combine(DataRoot, "sessions");
@@ -80,6 +84,46 @@ public sealed class HorizonRustService
 
         if (statusOutput.Contains("needs preparing:", StringComparison.OrdinalIgnoreCase))
         {
+            // An installed nightly can become stale when Mojang changes the pinned 26.3
+            // dependencies. Check the current published Horizon build before preparing.
+            // Installing a newer tag creates a separate build directory; the user's worlds,
+            // instances and old build are left untouched. This config leaves build_tag and
+            // last_build unset, so Sunrise selects the most recently installed build.
+            var installedBuild = InstalledBuildRow.Match(statusOutput);
+            if (installedBuild.Success)
+            {
+                status?.Invoke("Đang kiểm tra bản cập nhật engine Horizon...");
+                var availableOutput = await RunCliAsync(
+                    new[] { "builds", "--refresh" }, log, ct).ConfigureAwait(false);
+                var availableBuild = BuildRow.Match(availableOutput);
+                var availableTag = availableBuild.Success
+                    ? availableBuild.Groups["tag"].Value
+                    : null;
+                var installedTag = installedBuild.Groups["tag"].Value;
+
+                if (!string.IsNullOrWhiteSpace(availableTag) &&
+                    !availableTag.Equals(installedTag, StringComparison.OrdinalIgnoreCase))
+                {
+                    status?.Invoke($"Đang cập nhật engine Horizon {installedTag} → {availableTag}...");
+                    log?.Invoke($"[Rust] Build {installedTag} cũ hơn bản đang phát hành {availableTag}; cài build mới trước khi Prepare.");
+                    await RunCliAsync(new[] { "install", availableTag }, log, ct).ConfigureAwait(false);
+                    latestTag = availableTag;
+                    statusOutput = await RunCliAsync(new[] { "status" }, log, ct).ConfigureAwait(false);
+
+                    if (statusOutput.Contains("none installed", StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidOperationException("Không tìm thấy build Horizon sau khi cập nhật. Kiểm tra lại nhật ký cài đặt.");
+                    var selectedBuild = InstalledBuildRow.Match(statusOutput);
+                    if (!selectedBuild.Success ||
+                        !selectedBuild.Groups["tag"].Value.Equals(availableTag, StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidOperationException(
+                            "Đã tải build Horizon mới nhưng Sunrise chưa chọn được build đó. Hãy khởi động lại launcher rồi thử lại.");
+                }
+                else if (string.IsNullOrWhiteSpace(availableTag))
+                {
+                    log?.Invoke("[Rust] Không đọc được build mới nhất từ danh sách; tiếp tục kiểm tra thư viện của build hiện tại.");
+                }
+            }
+
             // Horizon reads the official launcher's Maven-layout libraries but does not download
             // missing Java libraries itself. Repair those files from the version JSON before
             // invoking its preparer, so the user does not have to reinstall/play Minecraft elsewhere.

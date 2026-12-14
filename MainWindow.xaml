@@ -614,16 +614,28 @@
                                 <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="1.65*"/>
+                                <ColumnDefinition Width="2.1*"/>
                                 <ColumnDefinition Width="8"/>
                                 <ColumnDefinition Width="1*"/>
                             </Grid.ColumnDefinitions>
 
-                            <!-- Bộ lọc và tìm kiếm dùng toàn chiều ngang -->
+                            <!-- Bộ lọc tải mod được thu gọn: bộ chọn thể loại chiếm nửa trái, các điều khiển cài đặt nằm bên phải -->
                             <ContentControl Grid.Row="0" Grid.ColumnSpan="3"
-                                            Style="{StaticResource GlassCard}" Padding="20,14">
-                                <StackPanel>
-                                    <StackPanel Orientation="Horizontal">
+                                            Style="{StaticResource GlassCard}" Padding="16,10">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="1.05*"/>
+                                        <ColumnDefinition Width="1*"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <!-- Bộ chọn Mods / Resource Pack / Modpack gọn trong nửa trái -->
+                                    <StackPanel Grid.Row="0" Grid.Column="0" Orientation="Horizontal"
+                                                VerticalAlignment="Center">
                                         <RadioButton Content="Mods" GroupName="modcat" Style="{StaticResource SegmentRadio}"
                                                      IsChecked="{Binding IsCatMods, Mode=TwoWay}"/>
                                         <RadioButton Content="Resource Pack" Margin="8,0,0,0" GroupName="modcat"
@@ -634,56 +646,60 @@
                                                      IsChecked="{Binding IsCatModpack, Mode=TwoWay}"/>
                                     </StackPanel>
 
-                                    <Grid Margin="0,12,0,0">
+                                    <!-- Instance và nguồn tải nằm cùng hàng để giảm chiều cao bộ lọc -->
+                                    <Grid Grid.Row="0" Grid.Column="1" VerticalAlignment="Center">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="150"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Visibility="{Binding NeedsInstance, Converter={StaticResource BoolToVis}}">
                                             <TextBlock Text="Cài vào instance" FontSize="12" Foreground="{StaticResource MutedBrush}"/>
-                                            <ComboBox Margin="0,4,12,0" Style="{StaticResource PillComboBox}"
+                                            <ComboBox Margin="0,3,10,0" Style="{StaticResource PillComboBox}"
                                                       ItemsSource="{Binding Instances}" DisplayMemberPath="Name"
                                                       SelectedItem="{Binding SelectedInstance, Mode=TwoWay}"/>
                                         </StackPanel>
-                                        <StackPanel Grid.Column="1" Width="170">
+                                        <StackPanel Grid.Column="1" Width="150">
                                             <TextBlock Text="Nguồn" FontSize="12" Foreground="{StaticResource MutedBrush}"/>
-                                            <ComboBox Margin="0,4,0,0" Style="{StaticResource PillComboBox}"
+                                            <ComboBox Margin="0,3,0,0" Style="{StaticResource PillComboBox}"
                                                       ItemsSource="{Binding ModSources}"
                                                       SelectedItem="{Binding ModSource, Mode=TwoWay}"/>
                                         </StackPanel>
                                     </Grid>
-                                    <TextBlock Margin="6,8,0,0" FontSize="13" TextWrapping="Wrap"
-                                               Foreground="{StaticResource SunBrush}" Text="{Binding ModTargetText}"/>
 
-                                    <Grid Margin="0,10,0,0">
+                                    <!-- Phiên bản, thông tin đích và lối tắt thư mục trên cùng một hàng -->
+                                    <Grid Grid.Row="1" Grid.ColumnSpan="2" Margin="0,8,0,0">
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="190"/>
                                             <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
-                                        <StackPanel Width="220">
+                                        <StackPanel Width="190">
                                             <TextBlock Text="Phiên bản Minecraft (vd 1.12.2)" FontSize="12"
                                                        Foreground="{StaticResource MutedBrush}"/>
-                                            <TextBox Margin="0,4,0,0" Style="{StaticResource PillTextBox}" MaxLength="12" Height="38"
+                                            <TextBox Margin="0,3,0,0" Style="{StaticResource PillTextBox}" MaxLength="12" Height="36"
                                                      FontSize="13" Text="{Binding ModMcVersion, UpdateSourceTrigger=PropertyChanged}">
                                                 <TextBox.InputBindings>
                                                     <KeyBinding Key="Return" Command="{Binding SearchModsCommand}"/>
                                                 </TextBox.InputBindings>
                                             </TextBox>
                                         </StackPanel>
-                                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Bottom"
-                                                    HorizontalAlignment="Right"
+
+                                        <TextBlock Grid.Column="1" Margin="12,15,12,0" VerticalAlignment="Center"
+                                                   FontSize="12" TextTrimming="CharacterEllipsis"
+                                                   Foreground="{StaticResource SunBrush}" Text="{Binding ModTargetText}"/>
+
+                                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Bottom"
                                                     Visibility="{Binding NeedsInstance, Converter={StaticResource BoolToVis}}">
-                                            <TextBlock Text="Bỏ trống = theo instance đang chọn" FontSize="12" VerticalAlignment="Center"
-                                                       Margin="0,0,14,6" Foreground="{StaticResource MutedBrush}"/>
-                                            <Button Content="Mở thư mục mods" Style="{StaticResource PillButton}" Padding="14,6" FontSize="12"
+                                            <Button Content="Mở thư mục mods" Style="{StaticResource PillButton}" Padding="12,6" FontSize="12"
                                                     Command="{Binding OpenInstanceSubFolderCommand}" CommandParameter="mods"/>
                                             <Button Content="resourcepacks" Margin="6,0,0,0" Style="{StaticResource PillButton}"
-                                                    Padding="14,6" FontSize="12"
+                                                    Padding="12,6" FontSize="12"
                                                     Command="{Binding OpenInstanceSubFolderCommand}" CommandParameter="resourcepacks"/>
                                         </StackPanel>
                                     </Grid>
 
-                                    <Grid Margin="0,12,0,0">
+                                    <!-- Ô tìm kiếm giữ toàn chiều ngang -->
+                                    <Grid Grid.Row="2" Grid.ColumnSpan="2" Margin="0,8,0,0">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="Auto"/>
@@ -697,7 +713,7 @@
                                         <Button Grid.Column="1" Content="Tìm" Margin="10,0,0,0" Padding="26,10" FontSize="14"
                                                 Style="{StaticResource PillButton}" Command="{Binding SearchModsCommand}"/>
                                     </Grid>
-                                </StackPanel>
+                                </Grid>
                             </ContentControl>
 
                             <!-- Danh sách mod: cột trái rộng, cuộn độc lập và tận dụng toàn bộ chiều cao -->

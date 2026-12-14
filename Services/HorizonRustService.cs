@@ -113,7 +113,7 @@ public sealed class HorizonRustService
     {
         // The CLI status output includes: "ok 26.3 found at <game-folder>".
         var match = Regex.Match(statusOutput,
-            @"(?im)^\\s*ok\\s+26\\.3 found at\\s+(.+?)\\s*$");
+            @"(?im)^\s*ok\s+26\.3 found at\s+(.+?)\s*$");
         if (match.Success)
         {
             var path = match.Groups[1].Value.Trim().Trim('"');
@@ -184,10 +184,10 @@ public sealed class HorizonRustService
                 throw new InvalidDataException("Metadata thiếu SHA-1 hoặc kích thước hợp lệ cho thư viện: " + relativePath);
             if (string.IsNullOrWhiteSpace(url))
                 url = "https://libraries.minecraft.net/" +
-                      string.Join("/", relativePath.Replace('\\\\', '/').Split('/').Select(Uri.EscapeDataString));
+                      string.Join("/", relativePath.Replace('\\', '/').Split('/').Select(Uri.EscapeDataString));
 
             var normalized = relativePath.Replace('/', Path.DirectorySeparatorChar)
-                                          .Replace('\\\\', Path.DirectorySeparatorChar);
+                                          .Replace('\\', Path.DirectorySeparatorChar);
             if (Path.IsPathRooted(normalized) ||
                 normalized.Split(Path.DirectorySeparatorChar).Any(part => part == ".." || part.Length == 0))
                 throw new InvalidDataException("Đường dẫn thư viện không an toàn: " + relativePath);
@@ -213,7 +213,7 @@ public sealed class HorizonRustService
             var destination = Path.Combine(
                 librariesRoot,
                 artifact.RelativePath.Replace('/', Path.DirectorySeparatorChar)
-                                      .Replace('\\\\', Path.DirectorySeparatorChar));
+                                      .Replace('\\', Path.DirectorySeparatorChar));
 
             if (await IsVerifiedLibraryAsync(destination, artifact.Size, artifact.Sha1, ct).ConfigureAwait(false))
                 continue;

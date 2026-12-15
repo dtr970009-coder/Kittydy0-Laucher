@@ -184,7 +184,7 @@ public sealed class HorizonRustService
     private static string FindBuildDirectory(string statusOutput)
     {
         var match = Regex.Match(statusOutput,
-            @"(?im)^\\s*needs preparing:\\s*(.+?)\\s*$");
+            @"(?im)^\s*needs preparing:\s*(.+?)\s*$");
         if (!match.Success)
             throw new InvalidOperationException("Sunrise không cung cấp đường dẫn tài nguyên Horizon cần Prepare.");
 
@@ -295,7 +295,7 @@ public sealed class HorizonRustService
     }
 
     /// <summary>
-    /// Ensures every direct Maven artifact listed by the installed official 26.3 version JSON
+    /// Ensures every direct Maven artifact listed by the SHA-1-verified, build-pinned Mojang manifest
     /// exists and matches Mojang's SHA-1/size metadata. Only official libraries.minecraft.net
     /// artifact URLs are accepted; downloads are written atomically under .minecraft/libraries.
     /// </summary>

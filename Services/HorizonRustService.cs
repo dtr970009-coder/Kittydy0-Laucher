@@ -124,12 +124,20 @@ public sealed class HorizonRustService
                 }
             }
 
-            // Horizon reads the official launcher's Maven-layout libraries but does not download
-            // missing Java libraries itself. Repair those files from the version JSON before
-            // invoking its preparer, so the user does not have to reinstall/play Minecraft elsewhere.
+            // The local launcher may rewrite or hold a Mojang-republished 26.3.json
+            // that this Horizon build does not pin. Fetch the exact manifest hash recorded
+            // by this build's own research-lock.json into .local/minecraft/<version>/manifest.json.
             var minecraftDir = FindMinecraftDirectory(statusOutput);
-            status?.Invoke("Đang kiểm tra và bổ sung thư viện Minecraft 26.3...");
-            await EnsureMinecraftLibrariesAsync(minecraftDir, log, status, ct).ConfigureAwait(false);
+            var buildDir = FindBuildDirectory(statusOutput);
+            status?.Invoke("Đang tải và xác minh metadata Minecraft chính thức từ Mojang...");
+            var pinnedManifest = await EnsurePinnedMinecraftManifestAsync(
+                buildDir, log, status, ct).ConfigureAwait(false);
+
+            // Fill the selected Minecraft library cache from the exact pinned manifest,
+            // not from the launcher-rewritten version JSON.
+            status?.Invoke("Đang kiểm tra và bổ sung thư viện Minecraft theo metadata Horizon...");
+            await EnsureMinecraftLibrariesAsync(
+                minecraftDir, pinnedManifest, log, status, ct).ConfigureAwait(false);
 
             status?.Invoke("Đang chuẩn bị tài nguyên Horizon từ Minecraft 26.3...");
             await RunCliAsync(new[] { "prepare" }, log, ct).ConfigureAwait(false);
@@ -173,6 +181,119 @@ public sealed class HorizonRustService
             "Không xác định được thư mục Minecraft 26.3 từ Sunrise CLI. Hãy kiểm tra lại đường dẫn .minecraft.");
     }
 
+    private static string FindBuildDirectory(string statusOutput)
+    {
+        var match = Regex.Match(statusOutput,
+            @"(?im)^\\s*needs preparing:\\s*(.+?)\\s*$");
+        if (!match.Success)
+            throw new InvalidOperationException("Sunrise không cung cấp đường dẫn tài nguyên Horizon cần Prepare.");
+
+        var resourcesDirectory = Path.GetFullPath(match.Groups[1].Value.Trim().Trim('"'));
+        // <build>/.local/horizon-client/<version> -> <build>
+        var buildDirectory = Path.GetFullPath(Path.Combine(resourcesDirectory, "..", "..", ".."));
+        var lockPath = Path.Combine(buildDirectory, "research-lock.json");
+        if (!File.Exists(lockPath))
+            throw new FileNotFoundException(
+                "Build Horizon thiếu research-lock.json; hãy cài lại đúng gói build chính thức.",
+                lockPath);
+        return buildDirectory;
+    }
+
+    /// <summary>
+    /// Downloads the exact Mojang version manifest pinned by this Horizon build.
+    /// The manifest is stored inside the build's private .local/minecraft cache, as required
+    /// by horizon-prepare; the user's .minecraft/versions/26.3/26.3.json is never overwritten.
+    /// </summary>
+    private async Task<string> EnsurePinnedMinecraftManifestAsync(
+        string buildDirectory,
+        Action<string>? log,
+        Action<string>? status,
+        CancellationToken ct)
+    {
+        var lockPath = Path.Combine(buildDirectory, "research-lock.json");
+        using var lockDocument = JsonDocument.Parse(
+            await File.ReadAllTextAsync(lockPath, ct).ConfigureAwait(false));
+
+        if (!lockDocument.RootElement.TryGetProperty("minecraft", out var minecraft) ||
+            !minecraft.TryGetProperty("version", out var versionElement) ||
+            !minecraft.TryGetProperty("manifest_sha1", out var hashElement))
+            throw new InvalidDataException("research-lock.json không có version hoặc manifest_sha1 của Minecraft.");
+
+        var version = versionElement.GetString();
+        var pinnedSha1 = hashElement.GetString();
+        if (string.IsNullOrWhiteSpace(version) ||
+            !Regex.IsMatch(version, @"^[A-Za-z0-9._-]+$") ||
+            string.IsNullOrWhiteSpace(pinnedSha1) ||
+            !Regex.IsMatch(pinnedSha1, @"^[a-fA-F0-9]{40}$"))
+            throw new InvalidDataException("Thông tin phiên bản hoặc SHA-1 trong research-lock.json không hợp lệ.");
+
+        var acceptedHashes = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { pinnedSha1 };
+        if (minecraft.TryGetProperty("accepted_manifest_sha1", out var accepted) &&
+            accepted.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var item in accepted.EnumerateArray())
+            {
+                var hash = item.GetString();
+                if (!string.IsNullOrWhiteSpace(hash) && Regex.IsMatch(hash, @"^[a-fA-F0-9]{40}$"))
+                    acceptedHashes.Add(hash);
+            }
+        }
+
+        var manifestPath = Path.Combine(
+            buildDirectory, ".local", "minecraft", version, "manifest.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(manifestPath)!);
+
+        if (File.Exists(manifestPath))
+        {
+            var existing = await File.ReadAllBytesAsync(manifestPath, ct).ConfigureAwait(false);
+            var existingSha1 = Convert.ToHexString(
+                System.Security.Cryptography.SHA1.HashData(existing));
+            if (acceptedHashes.Contains(existingSha1))
+            {
+                log?.Invoke($"[Rust] Metadata Minecraft {version} trong cache Horizon đã hợp lệ (SHA-1 {existingSha1}).");
+                return manifestPath;
+            }
+        }
+
+        var url = $"https://piston-meta.mojang.com/v1/packages/{pinnedSha1}/{version}.json";
+        status?.Invoke($"Đang tải metadata Mojang Minecraft {version}...");
+        using var response = await MinecraftLibraryHttp.GetAsync(
+            url, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+
+        var bytes = await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
+        var actualSha1 = Convert.ToHexString(
+            System.Security.Cryptography.SHA1.HashData(bytes));
+        if (!actualSha1.Equals(pinnedSha1, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException(
+                $"Metadata Mojang tải về không khớp SHA-1 Horizon. Mong đợi {pinnedSha1}, nhận {actualSha1}.");
+
+        using (var manifestDocument = JsonDocument.Parse(bytes))
+        {
+            if (!manifestDocument.RootElement.TryGetProperty("id", out var idElement) ||
+                !string.Equals(idElement.GetString(), version, StringComparison.Ordinal))
+                throw new InvalidDataException($"Metadata Mojang không phải phiên bản Minecraft {version}.");
+            if (!manifestDocument.RootElement.TryGetProperty("libraries", out var libraries) ||
+                libraries.ValueKind != JsonValueKind.Array)
+                throw new InvalidDataException("Metadata Mojang không chứa danh sách thư viện hợp lệ.");
+        }
+
+        var temporary = manifestPath + ".kittydy0-download";
+        try
+        {
+            await File.WriteAllBytesAsync(temporary, bytes, ct).ConfigureAwait(false);
+            File.Move(temporary, manifestPath, overwrite: true);
+        }
+        catch
+        {
+            try { if (File.Exists(temporary)) File.Delete(temporary); } catch { }
+            throw;
+        }
+
+        log?.Invoke($"[Rust] Đã tải metadata Mojang Minecraft {version} và xác minh SHA-1 {actualSha1}.");
+        return manifestPath;
+    }
+
     /// <summary>
     /// Ensures every direct Maven artifact listed by the installed official 26.3 version JSON
     /// exists and matches Mojang's SHA-1/size metadata. Only official libraries.minecraft.net
@@ -180,17 +301,15 @@ public sealed class HorizonRustService
     /// </summary>
     private async Task EnsureMinecraftLibrariesAsync(
         string minecraftDirectory,
+        string manifestPath,
         Action<string>? log,
         Action<string>? status,
         CancellationToken ct)
     {
-        var versionJson = Path.Combine(minecraftDirectory, "versions", "26.3", "26.3.json");
-        if (!File.Exists(versionJson))
-            throw new FileNotFoundException(
-                "Không tìm thấy metadata Minecraft 26.3. Hãy cài 26.3 bằng Minecraft Launcher rồi thử lại.",
-                versionJson);
+        if (!File.Exists(manifestPath))
+            throw new FileNotFoundException("Không tìm thấy metadata Minecraft đã xác minh cho Horizon.", manifestPath);
 
-        using var document = JsonDocument.Parse(await File.ReadAllTextAsync(versionJson, ct).ConfigureAwait(false));
+        using var document = JsonDocument.Parse(await File.ReadAllTextAsync(manifestPath, ct).ConfigureAwait(false));
         if (!document.RootElement.TryGetProperty("libraries", out var libraries) ||
             libraries.ValueKind != JsonValueKind.Array)
             throw new InvalidDataException("Metadata Minecraft 26.3 không có danh sách thư viện hợp lệ.");

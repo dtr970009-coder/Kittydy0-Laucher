@@ -33,6 +33,7 @@ public sealed class HorizonRustService
         bool microsoft,
         Action<string>? log,
         Action<string>? status,
+        string? alternativeArgs,
         CancellationToken ct)
     {
         if (!IsAvailable)
@@ -45,7 +46,7 @@ public sealed class HorizonRustService
         Directory.CreateDirectory(DataRoot);
         Directory.CreateDirectory(SessionsRoot);
         CleanupOldSessionFiles();
-        WriteConfig(instance, playerName, microsoft, null);
+        WriteConfig(instance, playerName, microsoft, null, alternativeArgs);
 
         status?.Invoke("Đang kiểm tra engine Minecraft Rust đã cài...");
         var statusOutput = await RunCliAsync(new[] { "status" }, log, ct).ConfigureAwait(false);
@@ -79,7 +80,7 @@ public sealed class HorizonRustService
         // status command accepts a Java 25 runtime, but Horizon's preparer needs javac.
         status?.Invoke("Đang kiểm tra JDK 25 (cần javac để chuẩn bị Horizon)...");
         var javaHome = await EnsureJdk25HomeAsync(log, status, ct).ConfigureAwait(false);
-        WriteConfig(instance, playerName, microsoft, javaHome);
+        WriteConfig(instance, playerName, microsoft, javaHome, alternativeArgs);
         statusOutput = await RunCliAsync(new[] { "status" }, log, ct).ConfigureAwait(false);
 
         if (statusOutput.Contains("needs preparing:", StringComparison.OrdinalIgnoreCase))
@@ -784,6 +785,8 @@ public sealed class HorizonRustService
         Instance instance,
         string offlineName,
         MSession? microsoftSession,
+        RustGraphicsSettings graphicsSettings,
+        bool useAlternative,
         Action<string>? log)
     {
         if (!IsAvailable)
@@ -811,6 +814,9 @@ public sealed class HorizonRustService
         args.Add("play");
 
         var info = CreateStartInfo(args);
+        if (useAlternative)
+            ApplyAlternativeEnvironment(info, graphicsSettings.AlternativeEnv, log);
+
         var process = new Process { StartInfo = info, EnableRaisingEvents = true };
         if (sessionFile != null)
             process.Exited += (_, _) => TryDelete(sessionFile);
@@ -840,7 +846,42 @@ public sealed class HorizonRustService
         }
     }
 
-    private void WriteConfig(Instance instance, string playerName, bool microsoft, string? javaHome)
+    private static void ApplyAlternativeEnvironment(
+        ProcessStartInfo info,
+        string? environmentText,
+        Action<string>? log)
+    {
+        if (string.IsNullOrWhiteSpace(environmentText)) return;
+
+        var lines = environmentText.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None);
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var line = lines[i].Trim();
+            if (line.Length == 0 || line.StartsWith("#", StringComparison.Ordinal)) continue;
+
+            var equalsAt = line.IndexOf('=');
+            if (equalsAt <= 0)
+                throw new InvalidOperationException(
+                    $"AlternativeEnv dòng {i + 1} không hợp lệ. Dùng định dạng KEY=VALUE.");
+
+            var key = line[..equalsAt].Trim();
+            var value = line[(equalsAt + 1)..];
+            if (!Regex.IsMatch(key, @"^[A-Za-z_][A-Za-z0-9_]*$"))
+                throw new InvalidOperationException(
+                    $"Tên biến môi trường ở AlternativeEnv dòng {i + 1} không hợp lệ: {key}");
+
+            info.Environment[key] = value;
+            // Do not print values: environment entries may contain private paths or tokens.
+            log?.Invoke($"[Rust] Đã áp dụng biến môi trường Alternative: {key}");
+        }
+    }
+
+    private void WriteConfig(
+        Instance instance,
+        string playerName,
+        bool microsoft,
+        string? javaHome,
+        string? alternativeArgs)
     {
         var id = SafeInstanceId(instance.Id);
         var config = new
@@ -870,7 +911,9 @@ public sealed class HorizonRustService
                     height = 720,
                     fullscreen = false,
                     creative = false,
-                    extra_args = "",
+                    // Sunrise CLI reads this field and passes it to Horizon's Launch API.
+                    // Keep it empty unless Alternative mode was selected for this launch.
+                    extra_args = alternativeArgs ?? "",
                     connect = (string?)null,
                     last_played = (ulong?)null,
                     play_seconds = 0UL
@@ -965,8 +1008,16 @@ public sealed class HorizonRustService
         {
             var detail = (errors + Environment.NewLine + output).Trim();
             if (detail.Length > 2200) detail = detail[^2200..];
+            var exitCode = process.ExitCode;
+            var exitHex = unchecked((uint)exitCode);
+            var crashHint = exitHex == 0xC0000005
+                ? Environment.NewLine +
+                  "Gợi ý: 0xC0000005 là Access Violation. Kiểm tra driver GPU/Vulkan, lớp phủ (overlay), " +
+                  "các biến AlternativeEnv và tham số AlternativeArgs; thử Auto hoặc Vanilla để đối chiếu."
+                : "";
             throw new InvalidOperationException(
-                $"Sunrise CLI kết thúc với mã {process.ExitCode}." +
+                $"Sunrise CLI kết thúc với mã {exitCode} (0x{exitHex:X8})." +
+                crashHint +
                 (detail.Length == 0 ? "" : Environment.NewLine + detail));
         }
         return output;

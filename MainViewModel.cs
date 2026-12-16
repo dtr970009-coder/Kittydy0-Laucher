@@ -564,7 +564,7 @@ public partial class MainViewModel : ObservableObject
         RustAlternativeEnv = _config.RustGraphicsSettings.AlternativeEnv ?? "";
 
         var loadedInstances = InstanceStore.LoadAll();
-        InstanceStore.MigrateLegacyFolders(loadedInstances, AppendLog);
+        InstanceStore.MigrateLegacyFolders(loadedInstances, AppendLog, _config);
         foreach (var i in loadedInstances) AddInstance(i);
         if (Instances.Count == 0)
         {
@@ -1123,7 +1123,7 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
-        InstanceStore.RenameFolder(inst, AppendLog, out var message);
+        InstanceStore.RenameFolder(inst, AppendLog, _config, out var message);
         StatusText = message;
     }
 

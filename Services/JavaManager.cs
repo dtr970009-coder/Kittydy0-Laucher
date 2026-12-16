@@ -88,8 +88,32 @@ public class JavaManager
 
             case JavaSourceKind.System:
             {
-                var p = await FindSystemJavaAsync(major, ct);
-                return p ?? throw new InvalidOperationException($"Không tìm thấy Java {major} có sẵn trên máy.");
+                var systemJava = await FindSystemJavaAsync(major, ct);
+                if (systemJava != null)
+                {
+                    _log($"Nguồn Java thực dùng: System — Java {major} tại {systemJava}");
+                    return systemJava;
+                }
+
+                _log($"Không tìm thấy Java {major} đúng phiên bản trong PATH/JAVA_HOME hoặc Program Files.");
+
+                var managedJava = await FindAnyManagedAsync(major, ct);
+                if (managedJava != null)
+                {
+                    _log($"Nguồn Java thực dùng: KittyDy0 managed — Java {major} tại {managedJava}");
+                    return managedJava;
+                }
+
+                _log($"Không có Java {major} đúng phiên bản trong {AppPaths.Java}; đang tải Microsoft OpenJDK...");
+                var microsoftJava = await EnsureMicrosoftJdkAsync(major, progress, ct);
+                var microsoftMajor = await GetMajorAsync(microsoftJava, ct);
+                ct.ThrowIfCancellationRequested();
+                if (microsoftMajor != major)
+                    throw new InvalidOperationException(
+                        $"Microsoft OpenJDK tải về không đúng phiên bản. Cần Java {major}, nhận Java {microsoftMajor}.");
+
+                _log($"Nguồn Java thực dùng: Microsoft OpenJDK — Java {major} tại {microsoftJava}");
+                return microsoftJava;
             }
 
             case JavaSourceKind.Adoptium:
@@ -104,8 +128,12 @@ public class JavaManager
 
             default: // Auto (và Global đã được quy về Auto)
             {
-                var managed = FindAnyManaged(major);
-                if (managed != null) return managed;
+                var managed = await FindAnyManagedAsync(major, ct);
+                if (managed != null)
+                {
+                    _log($"Nguồn Java thực dùng: KittyDy0 managed — Java {major} tại {managed}");
+                    return managed;
+                }
 
                 var sys = await FindSystemJavaAsync(major, ct);
                 if (sys != null) return sys;
@@ -119,14 +147,31 @@ public class JavaManager
         }
     }
 
-    private static string? FindAnyManaged(int major)
+    /// <summary>
+    /// Finds a launcher-managed runtime by inspecting bin\\java.exe and checking its real
+    /// major version, rather than trusting only the managed folder name.
+    /// </summary>
+    private static async Task<string?> FindAnyManagedAsync(int major, CancellationToken ct)
     {
         if (!Directory.Exists(AppPaths.Java)) return null;
-        foreach (var d in Directory.GetDirectories(AppPaths.Java, $"*-{major}"))
+
+        foreach (var directory in Directory.GetDirectories(AppPaths.Java))
         {
-            var exe = FindJavaExe(d);
-            if (exe != null) return exe;
+            ct.ThrowIfCancellationRequested();
+            if (directory.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            var javaExe = FindJavaExe(directory);
+            if (javaExe == null)
+                continue;
+
+            var actualMajor = await GetMajorAsync(javaExe, ct).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+            if (actualMajor == major)
+                return javaExe;
+
         }
+
         return null;
     }
 
@@ -146,18 +191,30 @@ public class JavaManager
         var existing = FindJavaExe(ManagedDir("microsoft", major));
         if (!string.IsNullOrWhiteSpace(existing))
         {
+            var actualMajor = await GetMajorAsync(existing, ct).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
             var bin = Path.GetDirectoryName(existing);
-            if (bin != null && File.Exists(Path.Combine(bin, "javac.exe")))
+            if (actualMajor == major && bin != null && File.Exists(Path.Combine(bin, "javac.exe")))
                 return existing;
 
-            // A previous Auto install may have placed a JRE in this folder.
-            // Remove that incomplete runtime so the JDK archive can replace it.
+            // Replace only the installer's own microsoft-<major> cache when it is an
+            // incomplete JRE or contains the wrong Java major.
+            _log($"Microsoft Java cache không phải JDK {major} hợp lệ (phát hiện Java {actualMajor}); đang cài lại Microsoft JDK {major}.");
             var oldRuntime = ManagedDir("microsoft", major);
             if (Directory.Exists(oldRuntime))
                 Directory.Delete(oldRuntime, recursive: true);
         }
 
-        return await EnsureManagedAsync("microsoft", major, progress, ct).ConfigureAwait(false);
+        var installed = await EnsureManagedAsync("microsoft", major, progress, ct).ConfigureAwait(false);
+        var installedMajor = await GetMajorAsync(installed, ct).ConfigureAwait(false);
+        ct.ThrowIfCancellationRequested();
+        if (installedMajor != major)
+            throw new InvalidOperationException(
+                $"Microsoft OpenJDK cài đặt không đúng phiên bản. Cần Java {major}, nhận Java {installedMajor}.");
+        var installedBin = Path.GetDirectoryName(installed);
+        if (installedBin == null || !File.Exists(Path.Combine(installedBin, "javac.exe")))
+            throw new InvalidOperationException($"Microsoft OpenJDK {major} thiếu javac.exe, không phải JDK hoàn chỉnh.");
+        return installed;
     }
 
     /// <summary>Thử lần lượt các nguồn tải; nguồn ưu tiên (nếu có) được thử trước.</summary>

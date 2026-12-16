@@ -563,7 +563,9 @@ public partial class MainViewModel : ObservableObject
         RustAlternativeArgs = _config.RustGraphicsSettings.AlternativeArgs ?? "";
         RustAlternativeEnv = _config.RustGraphicsSettings.AlternativeEnv ?? "";
 
-        foreach (var i in InstanceStore.LoadAll()) AddInstance(i);
+        var loadedInstances = InstanceStore.LoadAll();
+        InstanceStore.MigrateLegacyFolders(loadedInstances, AppendLog);
+        foreach (var i in loadedInstances) AddInstance(i);
         if (Instances.Count == 0)
         {
             var first = new Instance { Name = "Mặc định", VersionId = "1.21.4", RamMb = _config.DefaultRamMb };
@@ -1105,8 +1107,28 @@ public partial class MainViewModel : ObservableObject
     private void OpenInstanceFolder()
     {
         if (SelectedInstance == null) return;
-        Directory.CreateDirectory(SelectedInstance.GameDir);
-        OpenFolder(SelectedInstance.GameDir);
+        var dir = InstanceStore.GetInstanceDir(SelectedInstance);
+        Directory.CreateDirectory(dir);
+        OpenFolder(dir);
+    }
+
+    [RelayCommand]
+    private void RenameInstanceFolder()
+    {
+        var inst = SelectedInstance;
+        if (inst == null) return;
+        if (IsGameRunning)
+        {
+            StatusText = "Hãy đóng game trước khi đổi tên thư mục instance.";
+            return;
+        }
+
+        if (InstanceStore.RenameFolder(inst, AppendLog, out var message))
+        {
+            _dirty.Remove(inst);
+            InstanceStore.Save(inst);
+        }
+        StatusText = message;
     }
 
     [RelayCommand]

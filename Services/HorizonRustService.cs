@@ -139,6 +139,11 @@ public sealed class HorizonRustService
             await EnsureMinecraftLibrariesAsync(
                 minecraftDir, pinnedManifest, log, status, ct).ConfigureAwait(false);
 
+            // Library verification must finish first. Restore Mojang's exact original JSON
+            // last, immediately before prepare, because external tooling may rewrite it.
+            await EnsureOriginalMojangVersionJsonAsync(
+                minecraftDir, buildDir, pinnedManifest, log, status, ct).ConfigureAwait(false);
+
             status?.Invoke("Đang chuẩn bị tài nguyên Horizon từ Minecraft 26.3...");
             await RunCliAsync(new[] { "prepare" }, log, ct).ConfigureAwait(false);
             statusOutput = await RunCliAsync(new[] { "status" }, log, ct).ConfigureAwait(false);
@@ -292,6 +297,143 @@ public sealed class HorizonRustService
 
         log?.Invoke($"[Rust] Đã tải metadata Mojang Minecraft {version} và xác minh SHA-1 {actualSha1}.");
         return manifestPath;
+    }
+
+    /// <summary>
+    /// Restores the shared Minecraft version JSON and Horizon's private manifest from the
+    /// byte-exact Mojang version manifest. The shared file is backed up before its first overwrite.
+    /// </summary>
+    private async Task EnsureOriginalMojangVersionJsonAsync(
+        string minecraftDirectory,
+        string buildDirectory,
+        string pinnedManifestPath,
+        Action<string>? log,
+        Action<string>? status,
+        CancellationToken ct)
+    {
+        using var pinnedDocument = JsonDocument.Parse(
+            await File.ReadAllBytesAsync(pinnedManifestPath, ct).ConfigureAwait(false));
+        var version = pinnedDocument.RootElement.GetProperty("id").GetString();
+        if (string.IsNullOrWhiteSpace(version) ||
+            !Regex.IsMatch(version, @"^[A-Za-z0-9._-]+$"))
+            throw new InvalidDataException("Không xác định được ID phiên bản từ metadata Mojang đã ghim.");
+
+        var lockPath = Path.Combine(buildDirectory, "research-lock.json");
+        using var lockDocument = JsonDocument.Parse(
+            await File.ReadAllTextAsync(lockPath, ct).ConfigureAwait(false));
+        var expectedSha1 = lockDocument.RootElement.GetProperty("minecraft")
+            .GetProperty("manifest_sha1").GetString();
+        if (string.IsNullOrWhiteSpace(expectedSha1) ||
+            !Regex.IsMatch(expectedSha1, @"^[a-fA-F0-9]{40}$"))
+            throw new InvalidDataException("SHA-1 phiên bản Minecraft trong research-lock.json không hợp lệ.");
+
+        var sharedJsonPath = Path.Combine(minecraftDirectory, "versions", version, version + ".json");
+        var privateManifestPath = Path.Combine(buildDirectory, ".local", "minecraft", version, "manifest.json");
+
+        static async Task<string?> GetSha1Async(string path, CancellationToken token)
+        {
+            if (!File.Exists(path)) return null;
+            var bytes = await File.ReadAllBytesAsync(path, token).ConfigureAwait(false);
+            return Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(bytes));
+        }
+
+        var sharedHash = await GetSha1Async(sharedJsonPath, ct).ConfigureAwait(false);
+        var privateHash = await GetSha1Async(privateManifestPath, ct).ConfigureAwait(false);
+        var sharedOk = string.Equals(sharedHash, expectedSha1, StringComparison.OrdinalIgnoreCase);
+        var privateOk = string.Equals(privateHash, expectedSha1, StringComparison.OrdinalIgnoreCase);
+
+        if (sharedOk)
+            log?.Invoke($"[Rust] JSON Minecraft {version} trong .minecraft đã đúng SHA-1 {sharedHash}; không cần khôi phục.");
+        if (privateOk)
+            log?.Invoke($"[Rust] Manifest Minecraft {version} riêng của Horizon đã đúng SHA-1 {privateHash}.");
+
+        if (sharedOk && privateOk) return;
+
+        status?.Invoke($"Đang xác minh và khôi phục JSON Mojang nguyên bản Minecraft {version}...");
+        log?.Invoke($"[Rust] Đang tra version_manifest_v2.json để lấy URL và SHA-1 chính thức cho {version}.");
+
+        using var catalogResponse = await MinecraftLibraryHttp.GetAsync(
+            "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json",
+            HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+        catalogResponse.EnsureSuccessStatusCode();
+        var catalogBytes = await catalogResponse.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
+
+        string? downloadUrl = null;
+        string? catalogSha1 = null;
+        using (var catalog = JsonDocument.Parse(catalogBytes))
+        {
+            foreach (var item in catalog.RootElement.GetProperty("versions").EnumerateArray())
+            {
+                if (!string.Equals(item.GetProperty("id").GetString(), version, StringComparison.Ordinal))
+                    continue;
+                downloadUrl = item.GetProperty("url").GetString();
+                catalogSha1 = item.GetProperty("sha1").GetString();
+                break;
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(downloadUrl) ||
+            string.IsNullOrWhiteSpace(catalogSha1) ||
+            !Regex.IsMatch(catalogSha1, @"^[a-fA-F0-9]{40}$"))
+            throw new InvalidDataException($"Không tìm thấy URL hoặc SHA-1 Mojang hợp lệ cho Minecraft {version}.");
+
+        if (!catalogSha1.Equals(expectedSha1, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException(
+                $"SHA-1 trong version_manifest_v2.json không khớp research-lock của Horizon cho {version}. " +
+                $"Mojang: {catalogSha1}; Horizon: {expectedSha1}. Không ghi đè file.");
+
+        if (!Uri.TryCreate(downloadUrl, UriKind.Absolute, out var manifestUri) ||
+            manifestUri.Scheme != Uri.UriSchemeHttps ||
+            !manifestUri.Host.Equals("piston-meta.mojang.com", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("URL metadata Minecraft không thuộc máy chủ Mojang chính thức.");
+
+        log?.Invoke($"[Rust] Đang khôi phục metadata Mojang nguyên byte cho {version}...");
+        var originalBytes = await MinecraftLibraryHttp.GetByteArrayAsync(manifestUri, ct).ConfigureAwait(false);
+        var actualSha1 = Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(originalBytes));
+        if (!actualSha1.Equals(expectedSha1, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException(
+                $"LỖI: SHA-1 metadata Mojang tải về không khớp cho Minecraft {version}. " +
+                $"Mong đợi {expectedSha1}, nhận {actualSha1}. Launcher không ghi file.");
+
+        using (var verified = JsonDocument.Parse(originalBytes))
+        {
+            if (!string.Equals(verified.RootElement.GetProperty("id").GetString(), version, StringComparison.Ordinal))
+                throw new InvalidDataException($"Metadata tải về không phải Minecraft {version}.");
+        }
+
+        if (!sharedOk)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(sharedJsonPath)!);
+            if (File.Exists(sharedJsonPath))
+            {
+                var backupPath = sharedJsonPath + ".bak";
+                if (!File.Exists(backupPath))
+                {
+                    File.Copy(sharedJsonPath, backupPath, overwrite: false);
+                    log?.Invoke($"[Rust] Đã sao lưu JSON cũ: {backupPath}");
+                }
+            }
+
+            await File.WriteAllBytesAsync(sharedJsonPath, originalBytes, ct).ConfigureAwait(false);
+            log?.Invoke($"[Rust] Đã khôi phục {sharedJsonPath}; SHA-1 {actualSha1}.");
+        }
+
+        if (!privateOk)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(privateManifestPath)!);
+            await File.WriteAllBytesAsync(privateManifestPath, originalBytes, ct).ConfigureAwait(false);
+            log?.Invoke($"[Rust] Đã khôi phục manifest Horizon {privateManifestPath}; SHA-1 {actualSha1}.");
+        }
+
+        var finalSharedHash = await GetSha1Async(sharedJsonPath, ct).ConfigureAwait(false);
+        var finalPrivateHash = await GetSha1Async(privateManifestPath, ct).ConfigureAwait(false);
+        if (!string.Equals(finalSharedHash, expectedSha1, StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(finalPrivateHash, expectedSha1, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException(
+                $"Khôi phục metadata Minecraft {version} chưa đạt SHA-1 yêu cầu. " +
+                $"Shared={finalSharedHash ?? "missing"}, Horizon={finalPrivateHash ?? "missing"}, cần={expectedSha1}.");
+
+        log?.Invoke($"[Rust] Hoàn tất: cả hai JSON Minecraft {version} đều đúng SHA-1 {expectedSha1}.");
     }
 
     /// <summary>

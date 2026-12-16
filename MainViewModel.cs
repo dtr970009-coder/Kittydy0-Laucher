@@ -1281,15 +1281,15 @@ public partial class MainViewModel : ObservableObject
                         await ResolveSessionAsync(offlineName, _cts.Token);
                 }
 
-                // Fallback must not inherit the saved "System" Java choice: if Java 25 is
-                // absent from PATH/Program Files, Auto can use a KittyDy0-managed runtime or download one.
-                // This override affects only this fallback launch and does not edit config.json or the instance.
-                AppendLog("[Rust] Fallback Minecraft thường: tự tìm/tải Java 25 (không thay đổi lựa chọn Java đã lưu).");
+                // The System resolver now falls back in order: existing KittyDy0-managed
+                // Java with the exact major, then Microsoft OpenJDK. This override is local
+                // to this fallback launch and does not edit the saved Java preference.
+                AppendLog("[Rust] Fallback Minecraft thường: ưu tiên Java hệ thống; nếu thiếu sẽ dùng Java đã tải trong KittyDy0, rồi Microsoft OpenJDK.");
                 // GameRunner performs background work internally; this outer await must
                 // resume on the UI thread because the following code updates ObservableObject state.
                 var vanillaProcess = await _runner.LaunchAsync(
                     inst, vanillaSession, vanillaExtraJvm, _config, Report, _cts.Token,
-                    javaSourceOverride: JavaSourceKind.Auto);
+                    javaSourceOverride: JavaSourceKind.System);
                 _game = vanillaProcess;
 
                 inst.LastPlayed = DateTime.Now;

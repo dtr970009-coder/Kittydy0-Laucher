@@ -1411,8 +1411,8 @@ public partial class MainViewModel : ObservableObject
         IsGameRunning = false;
         StatusText = code == 0
             ? "Game đã thoát."
-            : $"Game thoát với mã {code} (0x{exitHex:X8}). Xem tab Nhật ký.";
-        AppendLog($"=== Game đã thoát: ExitCode {code} (0x{exitHex:X8}) ===");
+            : $"Game thoát với mã {code} (uint {exitHex}, 0x{exitHex:X8}). Xem tab Nhật ký.";
+        AppendLog($"=== Game đã thoát: ExitCode decimal {code}, uint {exitHex}, hex 0x{exitHex:X8} ===");
         if (exitHex == 0xC0000005)
         {
             var hint = "Access Violation (0xC0000005): thử Graphics Auto/Alternative/Vanilla, cập nhật driver GPU/Vulkan, " +

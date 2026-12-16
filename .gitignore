@@ -1,0 +1,19 @@
+# Build outputs
+bin/
+obj/
+publish/
+Output/
+artifacts/
+
+# Local credentials and environment
+.env
+.env.*
+!.env.example
+*.user
+*.suo
+
+# Generated build-time API key source (never commit)
+Generated/ApiKeys.Generated.cs
+
+# Locally staged native launcher
+tools/sunrise-cli.exe

@@ -532,8 +532,10 @@
                                                   IsChecked="{Binding SelectedInstance.AutoJoin, Mode=TwoWay}"/>
 
                                         <StackPanel Orientation="Horizontal" Margin="0,20,0,4">
-                                            <Button Content="Mở thư mục instance" Style="{StaticResource PillButton}"
+                                            <Button Content="Mở thư mục" Style="{StaticResource PillButton}"
                                                     Padding="18,10" FontSize="13" Command="{Binding OpenInstanceFolderCommand}"/>
+                                            <Button Content="Đổi tên thư mục" Margin="8,0,0,0" Style="{StaticResource PillButton}"
+                                                    Padding="18,10" FontSize="13" Command="{Binding RenameInstanceFolderCommand}"/>
                                         </StackPanel>
                                     </StackPanel>
 

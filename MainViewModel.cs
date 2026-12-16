@@ -544,6 +544,8 @@ public partial class MainViewModel : ObservableObject
         try { _ms = new MicrosoftAuth(); }
         catch (Exception ex) { AppendLog("Không khởi tạo được đăng nhập Microsoft: " + ex.Message); }
         GlobalJavaLabel = Instance.JavaSourceLabels[(int)_config.JavaSource];
+        HasCurseForgeKey = !string.IsNullOrWhiteSpace(ApiKeys.Resolve(_config));
+        CurseForgeKeyStatus = HasCurseForgeKey ? "Đã có API key CurseForge. Có thể kiểm tra lại bất cứ lúc nào." : "Chưa cấu hình API key CurseForge.";
         DefaultRamGb = Math.Max(2, _config.DefaultRamMb / 1024);
         HideOnPlay = _config.HideLauncherWhilePlaying;
 
@@ -1718,6 +1720,9 @@ public partial class MainViewModel : ObservableObject
     public ObservableCollection<ModHit> ModResults { get; } = new();
 
     [ObservableProperty] private string modSource = "Modrinth";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(NeedsCurseForgeKey))] private bool hasCurseForgeKey;
+    [ObservableProperty] private string curseForgeKeyStatus = "Chưa cấu hình API key CurseForge.";
+    public bool NeedsCurseForgeKey => ModSource == "CurseForge" && !HasCurseForgeKey;
     [ObservableProperty] private string modQuery = "";
     [ObservableProperty] private string modStatus = "";
 
@@ -1839,8 +1844,39 @@ public partial class MainViewModel : ObservableObject
 
     partial void OnModSourceChanged(string value)
     {
+        OnPropertyChanged(nameof(NeedsCurseForgeKey));
         if (_loading) return;
         _ = SearchModsAsync(); // đổi nguồn thì tải lại từ trang 1
+    }
+
+    public async Task SaveAndTestCurseForgeKeyAsync(string key)
+    {
+        ApiKeys.SetUserKey(_config, key);
+        _config.Save();
+        HasCurseForgeKey = !string.IsNullOrWhiteSpace(ApiKeys.Resolve(_config));
+        if (!HasCurseForgeKey)
+        {
+            CurseForgeKeyStatus = "Chưa nhập API key CurseForge.";
+            return;
+        }
+
+        CurseForgeKeyStatus = "Đang kiểm tra API key...";
+        try
+        {
+            var valid = await new ModBrowser(AppendLog, ApiKeys.Resolve(_config))
+                .ValidateCurseForgeKeyAsync(CancellationToken.None);
+            CurseForgeKeyStatus = valid ? "API key CurseForge hợp lệ." : "API key chưa được xác nhận.";
+            if (valid && ModSource == "CurseForge") await SearchModsAsync();
+        }
+        catch (ModException ex)
+        {
+            CurseForgeKeyStatus = ex.Message;
+            HasCurseForgeKey = false;
+        }
+        catch
+        {
+            CurseForgeKeyStatus = "Không kiểm tra được API key. Hãy kiểm tra kết nối rồi thử lại.";
+        }
     }
 
     partial void OnModCategoryChanged(ModKind value)
@@ -1895,7 +1931,7 @@ public partial class MainViewModel : ObservableObject
         ModResults.Clear();
         try
         {
-            var res = await new ModBrowser(AppendLog, _config.CurseForgeApiKey)
+            var res = await new ModBrowser(AppendLog, ApiKeys.Resolve(_config))
                 .SearchAsync(source, kind, query, page, mcFilter, loaderFilter, CancellationToken.None);
             if (stamp != _modStamp) return;
 
@@ -2049,7 +2085,16 @@ public partial class MainViewModel : ObservableObject
 
     /// <summary>Tải về theo cách tự động: bản hợp với phiên bản Minecraft đang nhắm tới (ô lọc, hoặc instance đang chọn).</summary>
     [RelayCommand(CanExecute = nameof(CanInstallMod))]
-    private async Task InstallModAsync(ModHit? hit) => await InstallModCoreAsync(hit, null);
+    private async Task InstallModAsync(ModHit? hit)
+    {
+        if (hit == null) return;
+        if (!hit.CanDownload)
+        {
+            OpenModPage(hit.PageUrl);
+            return;
+        }
+        await InstallModCoreAsync(hit, null);
+    }
 
     private bool CanInstallSelectedVersion() => !IsBusy && !IsGameRunning && ModDetailHit != null &&
         SelectedModVersion != null && SelectedInstance?.IsSunrise != true;

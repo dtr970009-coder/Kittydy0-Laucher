@@ -1199,10 +1199,12 @@ public partial class MainViewModel : ObservableObject
         IsBusy = true;
         Progress = 0;
         _cts = new CancellationTokenSource();
+        var offlineName = PlayerName.Trim();
+        MSession? microsoftSession = null;
+        var rustPreparationStarted = false;
+        var retryRustAfterCleanup = false;
         try
         {
-            MSession? microsoftSession = null;
-            var offlineName = PlayerName.Trim();
 
             // Tránh lỗi ngay lần chạy đầu nếu người chơi chưa nhập tên Offline.
             // "Player" là tên hợp lệ theo quy tắc Minecraft và được lưu lại vào cấu hình.
@@ -1313,6 +1315,7 @@ public partial class MainViewModel : ObservableObject
 
             SunriseStatus = "Đang kiểm tra engine Minecraft Rust...";
             StatusText = "Đang chuẩn bị Minecraft Rust...";
+            rustPreparationStarted = true;
             if (string.IsNullOrWhiteSpace(inst.SunriseProfileName))
                 inst.SunriseProfileName = $"KittyDy0-{inst.Id}";
 
@@ -1365,6 +1368,49 @@ public partial class MainViewModel : ObservableObject
             StatusText = "Không thể chạy Minecraft Rust: " + ex.Message;
             SunriseStatus = ex.Message;
             Progress = 0;
+
+            // Only offer alternatives after the launcher has actually started the
+            // Rust engine preparation. Validation/authentication errors should remain
+            // visible as errors rather than unexpectedly launching another game.
+            if (rustPreparationStarted)
+            {
+                var choice = MessageBox.Show(
+                    "KittyDy0 không thể cài đặt hoặc chuẩn bị Minecraft Rust/Horizon.\n\n" +
+                    "Bạn muốn làm gì tiếp theo?\n\n" +
+                    "CÓ: Vào thẳng Minecraft Java thường 26.3.\n" +
+                    "KHÔNG: Thử cài đặt/chạy Rust lại.\n" +
+                    "HỦY: Ở lại launcher.",
+                    "Minecraft Rust chưa sẵn sàng",
+                    MessageBoxButton.YesNoCancel,
+                    MessageBoxImage.Warning,
+                    MessageBoxResult.Yes);
+
+                if (choice == MessageBoxResult.Yes)
+                {
+                    try
+                    {
+                        await LaunchVanillaAfterRustFailureAsync(
+                            inst, offlineName, microsoftSession, _cts?.Token ?? CancellationToken.None);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        StatusText = "Đã hủy chuyển sang Minecraft Java thường.";
+                        SunriseStatus = "Đã hủy.";
+                    }
+                    catch (Exception fallbackError)
+                    {
+                        AppendLog("Không thể chuyển sang Minecraft Java thường 26.3: " + fallbackError);
+                        StatusText = "Rust và Minecraft thường đều chưa chạy được: " + fallbackError.Message;
+                        SunriseStatus = "Minecraft thường 26.3 cũng chưa khởi chạy được.";
+                    }
+                }
+                else if (choice == MessageBoxResult.No)
+                {
+                    retryRustAfterCleanup = true;
+                    StatusText = "Đang chuẩn bị thử lại Minecraft Rust...";
+                    SunriseStatus = "Đang thử lại cài đặt/chuẩn bị Rust...";
+                }
+            }
         }
         finally
         {
@@ -1372,6 +1418,71 @@ public partial class MainViewModel : ObservableObject
             _cts?.Dispose();
             _cts = null;
         }
+
+        // Restart only after the previous operation has released its busy flag and
+        // CancellationTokenSource. Each failed retry asks again; it never loops silently.
+        if (retryRustAfterCleanup && !IsGameRunning)
+            await StartSunriseGameAsync(inst);
+    }
+
+    /// <summary>
+    /// Runs the standard Minecraft Java 26.3 instance after the user chooses Vanilla
+    /// when Rust/Horizon cannot be installed or prepared. It shares the Rust instance's
+    /// game directory but does not modify the saved Rust engine/profile settings.
+    /// </summary>
+    private async Task LaunchVanillaAfterRustFailureAsync(
+        Instance rustInstance,
+        string offlineName,
+        MSession? microsoftSession,
+        CancellationToken ct)
+    {
+        const string vanillaVersion = "26.3";
+        AppendLog("[Rust] Người dùng chọn chuyển sang Minecraft Java thường 26.3.");
+
+        MSession vanillaSession;
+        string? vanillaExtraJvm = null;
+        if (microsoftSession != null)
+        {
+            vanillaSession = microsoftSession;
+        }
+        else
+        {
+            (vanillaSession, vanillaExtraJvm) = await ResolveSessionAsync(offlineName, ct);
+        }
+
+        // Use a transient Java-engine view of the same instance ID so the fallback
+        // uses the same per-instance game directory but does not overwrite Rust config.
+        var vanillaInstance = new Instance
+        {
+            Id = rustInstance.Id,
+            Name = rustInstance.Name + " (Minecraft thường)",
+            Engine = "java",
+            VersionId = vanillaVersion,
+            RamMb = rustInstance.RamMb,
+            JavaSource = JavaSourceKind.System,
+            JavaPath = rustInstance.JavaPath,
+            JvmArgs = rustInstance.JvmArgs,
+            AutoJoin = rustInstance.AutoJoin
+        };
+
+        StatusText = "Đang chuyển sang Minecraft Java thường 26.3...";
+        SunriseStatus = "Đang tải/kiểm tra Minecraft Java 26.3 và khởi chạy...";
+        var vanillaProcess = await _runner.LaunchAsync(
+            vanillaInstance, vanillaSession, vanillaExtraJvm, _config, Report, ct,
+            javaSourceOverride: JavaSourceKind.System);
+
+        _game = vanillaProcess;
+        rustInstance.LastPlayed = DateTime.Now;
+        _dirty.Add(rustInstance);
+        FlushSave();
+
+        IsGameRunning = true;
+        Progress = 100;
+        StatusText = "Minecraft Java thường 26.3 đang chạy (thay thế Rust).";
+        SunriseStatus = "Đang chơi Minecraft Java thường · phiên bản 26.3";
+        GameStateChanged?.Invoke(true);
+        vanillaProcess.Exited += (_, _) => Ui(() => OnGameExited(vanillaProcess));
+        if (vanillaProcess.HasExited) OnGameExited(vanillaProcess);
     }
 
     /// <summary>

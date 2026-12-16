@@ -1201,6 +1201,7 @@ public partial class MainViewModel : ObservableObject
         _cts = new CancellationTokenSource();
         var offlineName = PlayerName.Trim();
         MSession? microsoftSession = null;
+        GraphicsMode? selectedGraphicsMode = null;
         var rustPreparationStarted = false;
         var retryRustAfterCleanup = false;
         try
@@ -1218,6 +1219,21 @@ public partial class MainViewModel : ObservableObject
                 !Regex.IsMatch(offlineName, "^[A-Za-z0-9_]{3,16}$"))
                 throw new InvalidOperationException("Tên Offline phải dài 3–16 ký tự: chữ, số hoặc dấu gạch dưới.");
 
+            // Show the graphics chooser before login refresh, Vulkan probing or Rust setup.
+            // The selected value applies only to this play session; it does not overwrite config.json.
+            _config.RustGraphicsSettings ??= new RustGraphicsSettings();
+            var savedGraphicsMode = _config.RustGraphicsSettings.Mode;
+            selectedGraphicsMode = GraphicsModePickerWindow.Show(
+                Application.Current?.MainWindow, savedGraphicsMode);
+            if (!selectedGraphicsMode.HasValue)
+            {
+                StatusText = "Đã hủy chọn API đồ họa. Chưa khởi chạy game.";
+                SunriseStatus = "Bạn có thể bấm Tải & chơi để chọn lại API đồ họa.";
+                return;
+            }
+
+            AppendLog($"[Rust] API đồ họa được chọn cho lần chạy này: {selectedGraphicsMode.Value}.");
+
             if (CurrentAuth == AuthMode.Microsoft)
             {
                 if (_ms == null)
@@ -1228,9 +1244,8 @@ public partial class MainViewModel : ObservableObject
                 offlineName = microsoftSession.Username ?? offlineName;
             }
 
-            _config.RustGraphicsSettings ??= new RustGraphicsSettings();
-            var graphicsSettings = _config.RustGraphicsSettings;
-            var requestedMode = graphicsSettings.Mode;
+            var graphicsSettings = _config.RustGraphicsSettings!;
+            var requestedMode = selectedGraphicsMode!.Value;
             var hasAlternativeConfig =
                 !string.IsNullOrWhiteSpace(graphicsSettings.AlternativeArgs) ||
                 !string.IsNullOrWhiteSpace(graphicsSettings.AlternativeEnv);

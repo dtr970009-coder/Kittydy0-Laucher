@@ -289,7 +289,7 @@
                                              Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
                                 <RadioButton Content="Tin tức" Tag="news" GroupName="nav"
                                              Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
-                                <RadioButton Content="Cài đặt" Tag="settings" GroupName="nav"
+                                <RadioButton x:Name="NavSettings" Content="Cài đặt" Tag="settings" GroupName="nav"
                                              Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
                             </StackPanel>
                         </Grid>

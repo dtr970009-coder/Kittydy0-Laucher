@@ -134,6 +134,11 @@ public static class InstanceStore
         var backupFile = configFile + ".bak";
         var oldJavaPath = inst.JavaPath;
         var oldSunrisePath = inst.SunriseLauncherPath;
+        var oldBackgroundImage = config?.BackgroundImage ?? "";
+        var appConfigBackup = AppPaths.ConfigFile + ".bak";
+        var horizonConfigPath = Path.Combine(AppPaths.Root, "horizon-rust", "sunrise.json");
+        var appConfigBackupCreated = false;
+        var horizonConfigBackupCreated = false;
         try
         {
             if (File.Exists(configFile)) File.Copy(configFile, backupFile, true);
@@ -142,6 +147,37 @@ public static class InstanceStore
             inst.FolderName = newFolderName;
             inst.JavaPath = RewriteMovedPath(oldJavaPath, oldDir, newDir);
             inst.SunriseLauncherPath = RewriteMovedPath(oldSunrisePath, oldDir, newDir);
+
+            // Cập nhật đường dẫn ảnh nền nếu cấu hình chung trỏ vào thư mục vừa di chuyển.
+            if (config != null)
+            {
+                var newBackgroundImage = RewriteMovedPath(oldBackgroundImage, oldDir, newDir);
+                if (!string.Equals(newBackgroundImage, oldBackgroundImage, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (File.Exists(AppPaths.ConfigFile))
+                    {
+                        File.Copy(AppPaths.ConfigFile, appConfigBackup, true);
+                        appConfigBackupCreated = true;
+                    }
+                    config.BackgroundImage = newBackgroundImage;
+                    File.WriteAllText(AppPaths.ConfigFile, JsonSerializer.Serialize(config, AppConfig.JsonOptions));
+                }
+            }
+
+            // sunrise.json lưu game_dir riêng; sao lưu và cập nhật mọi chuỗi đường dẫn bên trong.
+            if (File.Exists(horizonConfigPath))
+            {
+                var originalJson = JsonNode.Parse(File.ReadAllText(horizonConfigPath));
+                var updatedJson = RewriteJsonPaths(originalJson, oldDir, newDir);
+                if (originalJson != null && updatedJson != null &&
+                    !string.Equals(originalJson.ToJsonString(), updatedJson.ToJsonString(), StringComparison.Ordinal))
+                {
+                    File.Copy(horizonConfigPath, horizonConfigPath + ".bak", true);
+                    horizonConfigBackupCreated = true;
+                    File.WriteAllText(horizonConfigPath, updatedJson.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+                }
+            }
+
             Save(inst);
 
             message = "Đã đổi tên thư mục instance thành: " + newFolderName;

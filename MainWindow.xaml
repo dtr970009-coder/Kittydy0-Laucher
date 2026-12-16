@@ -546,6 +546,29 @@
                                         <TextBox Style="{StaticResource PillTextBox}"
                                                  Text="{Binding SelectedInstance.Name, UpdateSourceTrigger=PropertyChanged}"/>
 
+                                        <TextBlock Text="Chế độ đồ họa Rust" Style="{StaticResource Label}"/>
+                                        <ComboBox Style="{StaticResource PillComboBox}"
+                                                  ItemsSource="{Binding RustGraphicsModeLabels}"
+                                                  SelectedItem="{Binding RustGraphicsModeLabel, Mode=TwoWay}"/>
+                                        <TextBlock Margin="4,6,0,0" FontSize="12" TextWrapping="Wrap"
+                                                   Foreground="{StaticResource MutedBrush}"
+                                                   Text="Tự động sẽ dò Vulkan. Nếu không có Vulkan, launcher dùng Alternative khi đã cấu hình; nếu chưa cấu hình thì chạy Minecraft Java thường."/>
+
+                                        <TextBlock Text="AlternativeArgs (tham số bổ sung, không bắt buộc)" Style="{StaticResource Label}"/>
+                                        <TextBox Style="{StaticResource PillTextBox}" MinHeight="54" MaxHeight="100"
+                                                 AcceptsReturn="True" TextWrapping="Wrap"
+                                                 VerticalScrollBarVisibility="Auto"
+                                                 Text="{Binding RustAlternativeArgs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+
+                                        <TextBlock Text="AlternativeEnv (mỗi dòng KEY=VALUE)" Style="{StaticResource Label}"/>
+                                        <TextBox Style="{StaticResource PillTextBox}" MinHeight="72" MaxHeight="130"
+                                                 AcceptsReturn="True" TextWrapping="NoWrap"
+                                                 VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                                                 Text="{Binding RustAlternativeEnv, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                        <TextBlock Margin="4,6,0,14" FontSize="12" TextWrapping="Wrap"
+                                                   Foreground="{StaticResource MutedBrush}"
+                                                   Text="Các tham số và biến môi trường chỉ được áp dụng khi chế độ Alternative được chọn. Launcher không tự thêm cờ renderer."/>
+
                                         <TextBlock Text="Trạng thái Sunrise" Style="{StaticResource Label}"/>
                                         <Border CornerRadius="12" Background="{DynamicResource LgBubbleTint}" Padding="12,10" Margin="0,4,0,10">
                                             <TextBlock Text="{Binding SunriseStatus}" TextWrapping="Wrap"

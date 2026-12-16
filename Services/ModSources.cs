@@ -13,7 +13,7 @@ public interface IModSource
 }
 
 /// <summary>Adapter chung cho các nguồn dùng chung model và cơ chế cài đặt hiện có.</summary>
-internal abstract class ModSourceAdapter : IModSource
+public abstract class ModSourceAdapter : IModSource
 {
     private readonly string _source;
     private readonly ModBrowser _browser;

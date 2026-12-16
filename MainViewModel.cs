@@ -1274,12 +1274,17 @@ public partial class MainViewModel : ObservableObject
                 }
                 else
                 {
+                    // StartSunriseGameAsync updates WPF-bound properties after this await.
+                    // Keep the WPF SynchronizationContext so setters/RelayCommand notifications
+                    // remain on the UI thread.
                     (vanillaSession, vanillaExtraJvm) =
-                        await ResolveSessionAsync(offlineName, _cts.Token).ConfigureAwait(false);
+                        await ResolveSessionAsync(offlineName, _cts.Token);
                 }
 
+                // GameRunner performs background work internally; this outer await must
+                // resume on the UI thread because the following code updates ObservableObject state.
                 var vanillaProcess = await _runner.LaunchAsync(
-                    inst, vanillaSession, vanillaExtraJvm, _config, Report, _cts.Token).ConfigureAwait(false);
+                    inst, vanillaSession, vanillaExtraJvm, _config, Report, _cts.Token);
                 _game = vanillaProcess;
 
                 inst.LastPlayed = DateTime.Now;

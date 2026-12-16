@@ -1722,6 +1722,11 @@ public partial class MainViewModel : ObservableObject
     }
 
     // ---------- Tải về: Mods / Resource Pack / Modpack (Modrinth, CurseForge) ----------
+    private IModSource CreateModSource(string source) =>
+        source == "CurseForge"
+            ? new CurseForgeService(AppendLog, ApiKeys.Resolve(_config))
+            : new ModrinthService(AppendLog);
+
 
     public string[] ModSources { get; } = { "Modrinth", "CurseForge" };
     public ObservableCollection<ModHit> ModResults { get; } = new();
@@ -1877,8 +1882,8 @@ public partial class MainViewModel : ObservableObject
         CurseForgeKeyStatus = "Đang kiểm tra API key...";
         try
         {
-            var valid = await new ModBrowser(AppendLog, ApiKeys.Resolve(_config))
-                .ValidateCurseForgeKeyAsync(CancellationToken.None);
+            var valid = await new CurseForgeService(AppendLog, ApiKeys.Resolve(_config))
+                .ValidateApiKeyAsync(CancellationToken.None);
             CurseForgeKeyStatus = valid ? "API key CurseForge hợp lệ." : "API key chưa được xác nhận.";
             if (valid && ModSource == "CurseForge") await SearchModsAsync();
         }
@@ -1944,8 +1949,8 @@ public partial class MainViewModel : ObservableObject
         ModResults.Clear();
         try
         {
-            var res = await new ModBrowser(AppendLog, ApiKeys.Resolve(_config))
-                .SearchAsync(source, kind, query, page, mcFilter, loaderFilter, CancellationToken.None);
+            var res = await CreateModSource(source)
+                .SearchAsync(kind, query, page, mcFilter, loaderFilter, CancellationToken.None);
             if (stamp != _modStamp) return;
 
             ModTotalPages = Math.Clamp((res.Total + ModBrowser.PageSize - 1) / ModBrowser.PageSize, 1, 500);
@@ -2020,7 +2025,7 @@ public partial class MainViewModel : ObservableObject
         try
         {
             var inst = SelectedInstance;
-            var detail = await new ModBrowser(AppendLog, ApiKeys.Resolve(_config)).GetDetailAsync(
+            var detail = await CreateModSource(hit.Source).GetDetailAsync(
                 hit, inst?.VersionId, inst is { HasLoader: true } ? inst.LoaderType : null, CancellationToken.None);
             if (ModDetailHit == hit) ModDetail = detail;
         }
@@ -2051,7 +2056,7 @@ public partial class MainViewModel : ObservableObject
         IsModVersionsLoading = true;
         try
         {
-            var list = await new ModBrowser(AppendLog, ApiKeys.Resolve(_config)).GetVersionsAsync(hit, CancellationToken.None);
+            var list = await CreateModSource(hit.Source).GetVersionsAsync(hit, CancellationToken.None);
             if (ModDetailHit != hit) return;
 
             foreach (var v in list) ModVersions.Add(v);
@@ -2206,7 +2211,7 @@ public partial class MainViewModel : ObservableObject
             AppendLog($"=== Cài {what} {hit.Title} ({hit.Source}) vào \"{inst.Name}\": Minecraft {mc}" +
                       (hit.Kind == ModKind.Mod ? $", {inst.LoaderLabel}" : "") +
                       (ver != null ? $", bản đã chọn: {ver.Name}" : "") + " ===");
-            var res = await new ModBrowser(AppendLog, ApiKeys.Resolve(_config)).InstallAsync(
+            var res = await CreateModSource(hit.Source).InstallAsync(
                 hit, mc, inst.LoaderType, inst.GameDir, Report, cts.Token, ver?.Id);
 
             Progress = 100;

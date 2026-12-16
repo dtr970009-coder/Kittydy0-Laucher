@@ -186,6 +186,7 @@ public static class InstanceStore
         }
         catch (Exception ex)
         {
+            var rollbackSucceeded = true;
             try
             {
                 if (Directory.Exists(newDir))
@@ -196,24 +197,41 @@ public static class InstanceStore
                     Directory.Move(newDir, oldDir);
                 }
             }
-            catch (Exception rollbackEx) { log("CẢNH BÁO: rollback thư mục instance gặp lỗi: " + rollbackEx.Message); }
+            catch (Exception rollbackEx)
+            {
+                rollbackSucceeded = false;
+                log("CẢNH BÁO: rollback thư mục instance gặp lỗi: " + rollbackEx.Message);
+            }
 
-            inst.FolderName = oldFolderName;
-            inst.JavaPath = oldJavaPath;
-            inst.SunriseLauncherPath = oldSunrisePath;
-            if (config != null) config.BackgroundImage = oldBackgroundImage;
-            try
+            if (rollbackSucceeded)
             {
-                if (appConfigBackupCreated && File.Exists(appConfigBackup))
-                    File.Copy(appConfigBackup, AppPaths.ConfigFile, true);
-                if (horizonConfigBackupCreated && File.Exists(horizonConfigPath + ".bak"))
-                    File.Copy(horizonConfigPath + ".bak", horizonConfigPath, true);
+                inst.FolderName = oldFolderName;
+                inst.JavaPath = oldJavaPath;
+                inst.SunriseLauncherPath = oldSunrisePath;
+                if (config != null) config.BackgroundImage = oldBackgroundImage;
+                try
+                {
+                    if (appConfigBackupCreated && File.Exists(appConfigBackup))
+                        File.Copy(appConfigBackup, AppPaths.ConfigFile, true);
+                    if (horizonConfigBackupCreated && File.Exists(horizonConfigPath + ".bak"))
+                        File.Copy(horizonConfigPath + ".bak", horizonConfigPath, true);
+                }
+                catch (Exception configRollbackEx)
+                {
+                    log("CẢNH BÁO: không khôi phục được toàn bộ cấu hình phụ: " + configRollbackEx.Message);
+                }
+                message = "Không đổi được thư mục instance; đã giữ/khôi phục tên cũ. " + ex.Message;
             }
-            catch (Exception configRollbackEx)
+            else
             {
-                log("CẢNH BÁO: không khôi phục được toàn bộ cấu hình phụ: " + configRollbackEx.Message);
+                // Nếu Windows không cho đưa thư mục về vị trí cũ, giữ đường dẫn mới để không làm mất instance.
+                inst.FolderName = newFolderName;
+                inst.JavaPath = RewriteMovedPath(oldJavaPath, oldDir, newDir);
+                inst.SunriseLauncherPath = RewriteMovedPath(oldSunrisePath, oldDir, newDir);
+                if (config != null) config.BackgroundImage = RewriteMovedPath(oldBackgroundImage, oldDir, newDir);
+                try { Save(inst); } catch (Exception saveEx) { log("CẢNH BÁO: không lưu được cấu hình tại thư mục mới: " + saveEx.Message); }
+                message = "Thư mục đã được di chuyển nhưng Windows không cho rollback; launcher giữ đường dẫn mới để bảo toàn dữ liệu. " + ex.Message;
             }
-            message = "Không đổi được thư mục instance; đã giữ/khôi phục tên cũ. " + ex.Message;
             log(message);
             return false;
         }

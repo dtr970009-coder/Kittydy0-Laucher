@@ -6,6 +6,17 @@ namespace KittyDy0Launcher;
 /// <summary>Cách đăng nhập. Token KHÔNG nằm trong config.json (Microsoft do thư viện lưu, Ely.by mã hóa DPAPI).</summary>
 public enum AuthMode { Offline, Microsoft, ElyBy }
 
+/// <summary>Backend đồ họa cho Minecraft Rust/Horizon.</summary>
+public enum GraphicsMode { Auto, Vulkan, Alternative, Vanilla }
+
+/// <summary>Cài đặt đồ họa riêng cho Minecraft Rust/Horizon.</summary>
+public sealed class RustGraphicsSettings
+{
+    public GraphicsMode Mode { get; set; } = GraphicsMode.Auto;
+    public string AlternativeArgs { get; set; } = "";
+    public string AlternativeEnv { get; set; } = "";
+}
+
 /// <summary>Cài đặt chung của launcher, lưu ở config.json.</summary>
 public class AppConfig
 {
@@ -15,6 +26,7 @@ public class AppConfig
     /// <summary>Tên tài khoản Microsoft gần nhất, chỉ để hiển thị.</summary>
     public string MicrosoftName { get; set; } = "";
     public JavaSourceKind JavaSource { get; set; } = JavaSourceKind.Auto;
+    public RustGraphicsSettings RustGraphicsSettings { get; set; } = new();
     public int DefaultRamMb { get; set; } = 4096;
     public bool HideLauncherWhilePlaying { get; set; } = true;
     public string? LastInstanceId { get; set; }
@@ -65,6 +77,7 @@ public class AppConfig
                 if (cfg != null)
                 {
                     if (cfg.JavaSource == JavaSourceKind.Global) cfg.JavaSource = JavaSourceKind.Auto;
+                    cfg.RustGraphicsSettings ??= new RustGraphicsSettings();
                     return cfg;
                 }
             }

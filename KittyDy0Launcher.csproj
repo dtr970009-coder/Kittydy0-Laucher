@@ -14,12 +14,7 @@
     <InformationalVersion>5.2.5</InformationalVersion>
     <Product>KittyDy0 Launcher</Product>
     <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
-    <CurseForgeKey Condition="'$(CurseForgeKey)' == ''">$(CURSEFORGE_API_KEY)</CurseForgeKey>
   </PropertyGroup>
-
-  <ItemGroup>
-    <AssemblyMetadata Include="CurseForgeKey" Value="$(CurseForgeKey)" />
-  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.*" />

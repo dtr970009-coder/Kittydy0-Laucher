@@ -1107,7 +1107,7 @@ public partial class MainViewModel : ObservableObject
     private void OpenInstanceFolder()
     {
         if (SelectedInstance == null) return;
-        var dir = InstanceStore.GetInstanceDir(SelectedInstance);
+        var dir = Path.Combine(InstanceStore.GetInstanceDir(SelectedInstance), "minecraft");
         Directory.CreateDirectory(dir);
         OpenFolder(dir);
     }

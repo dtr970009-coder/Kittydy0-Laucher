@@ -1871,7 +1871,6 @@ public partial class MainViewModel : ObservableObject
         catch (ModException ex)
         {
             CurseForgeKeyStatus = ex.Message;
-            HasCurseForgeKey = false;
         }
         catch
         {

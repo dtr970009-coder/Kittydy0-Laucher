@@ -24,6 +24,7 @@ public static class InstanceStore
         if (string.IsNullOrWhiteSpace(name)) name = "instance";
         var version = SanitizeSegment(inst.VersionId);
         if (string.IsNullOrWhiteSpace(version)) version = "unknown";
+        if (version.Length > 18) version = version[..18].TrimEnd(' ', '.');
         var tail = $"-{version}-{suffix}";
         var maxNameLength = Math.Max(1, MaxFolderLength - tail.Length);
         if (name.Length > maxNameLength) name = name[..maxNameLength].TrimEnd(' ', '.');
@@ -89,7 +90,7 @@ public static class InstanceStore
             log("Bỏ qua đổi tên thư mục instance lúc khởi động: " + reason);
             return;
         }
-        foreach (var inst in pending) RenameFolderCore(inst, log, automatic: true);
+        foreach (var inst in pending) RenameFolderCore(inst, log, out _);
     }
 
     /// <summary>Đổi tên thư mục thủ công; tên hiển thị và phiên bản không tự làm đổi thư mục.</summary>
@@ -101,13 +102,10 @@ public static class InstanceStore
             log("Không thể đổi tên thư mục instance: " + reason);
             return false;
         }
-        return RenameFolderCore(inst, log, automatic: false, out message);
+        return RenameFolderCore(inst, log, out message);
     }
 
-    private static bool RenameFolderCore(Instance inst, Action<string> log, bool automatic) =>
-        RenameFolderCore(inst, log, automatic, out _);
-
-    private static bool RenameFolderCore(Instance inst, Action<string> log, bool automatic, out string message)
+    private static bool RenameFolderCore(Instance inst, Action<string> log, out string message)
     {
         var oldFolderName = string.IsNullOrWhiteSpace(inst.FolderName) ? inst.Id : inst.FolderName;
         var oldDir = Path.Combine(AppPaths.Instances, oldFolderName);

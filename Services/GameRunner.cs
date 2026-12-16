@@ -39,10 +39,12 @@ public class GameRunner
         // without changing the saved per-instance or global preference.
         var source = javaSourceOverride ??
             (inst.JavaSource == JavaSourceKind.Global ? cfg.JavaSource : inst.JavaSource);
-        _log($"Phiên bản {inst.VersionId} cần Java {JavaManager.Normalize(major)}. Nguồn Java: {source}");
+        _log($"Phiên bản {inst.VersionId} cần Java {JavaManager.Normalize(major)}. Nguồn Java ưu tiên theo cài đặt: {source}");
 
         var javaExe = await new JavaManager(_log).ResolveAsync(major, source, inst.JavaPath, report, ct);
-        _log(javaExe == null ? "Dùng Java do thư viện (Mojang) tự tải." : "Dùng Java: " + javaExe);
+        _log(javaExe == null
+            ? "Nguồn Java thực dùng: Java runtime do Minecraft/Mojang quản lý (CmlLib)."
+            : "Java executable thực dùng: " + javaExe);
         ct.ThrowIfCancellationRequested();
 
         // Có mod loader thì chạy phiên bản của loader (kế thừa từ bản Minecraft gốc)

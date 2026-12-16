@@ -36,7 +36,7 @@ public static class InstanceStore
     private static string SanitizeSegment(string? value)
     {
         var invalid = Path.GetInvalidFileNameChars().Concat(new[] { '\\', '/', ':', '*', '?', '"', '<', '>', '|' }).ToHashSet();
-        var cleaned = new string((value ?? "").Select(ch => invalid.Contains(ch) || char.IsControl(ch) ? '_' : ch).ToArray()).Trim().TrimEnd('.');
+        var cleaned = new string((value ?? "").Where(ch => !invalid.Contains(ch) && !char.IsControl(ch)).ToArray()).Trim().TrimEnd('.');
         if (cleaned.Length == 0) return "";
         var stem = cleaned.Split('.')[0].TrimEnd(' ', '.');
         string[] reserved = { "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9" };

@@ -389,7 +389,7 @@ public class ModBrowser
     /// <summary>CurseForge modLoaderType: 1 Forge, 4 Fabric, 5 Quilt, 6 NeoForge. Quilt dùng mod Fabric.</summary>
     private static int CurseLoader(string loader) => loader switch
     {
-        "forge" => 1, "fabric" => 4, "quilt" => 4, "neoforge" => 6, _ => 0
+        "forge" => 1, "fabric" => 4, "quilt" => 5, "neoforge" => 6, _ => 0
     };
 
     /// <summary>Bỏ thẻ HTML/markdown cơ bản để hiện thông tin cập nhật dạng chữ thường, cắt bớt cho gọn.</summary>
@@ -523,7 +523,7 @@ public class ModBrowser
     {
         RequireCurseKey();
         var url = $"{CurseApi}/mods/search?gameId={CurseGameId}&classId={CurseClass(kind)}" +
-                  $"&searchFilter={Uri.EscapeDataString(query)}&sortField={(query.Length == 0 ? 6 : 2)}&sortOrder=desc" +
+                  $"&searchFilter={Uri.EscapeDataString(query)}&sortField=2&sortOrder=desc" +
                   $"&pageSize={PageSize}&index={(page - 1) * PageSize}";
         if (!string.IsNullOrEmpty(mc)) url += "&gameVersion=" + Uri.EscapeDataString(mc);
         if (kind == ModKind.Mod && !string.IsNullOrEmpty(loader) && CurseLoader(loader) != 0) url += "&modLoaderType=" + CurseLoader(loader);
@@ -988,10 +988,9 @@ public class ModBrowser
         }
     }
 
-    /// <summary>Tên file, link tải (tự suy ra từ CDN nếu tác giả không công khai link) và SHA-1 của một file CurseForge.</summary>
+    /// <summary>Tên file, URL tải do CurseForge công bố (có thể null) và SHA-1 của một file.</summary>
     private static (string Name, string? Url, string? Sha1) CurseFileInfo(JsonElement f)
     {
-        var id = Num(f, "id");
         var name = Path.GetFileName(Str(f, "fileName"));
         var url = Str(f, "downloadUrl");
         if (url.Length == 0) url = null;

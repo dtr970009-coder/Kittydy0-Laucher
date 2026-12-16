@@ -23,6 +23,7 @@ public partial class MainViewModel : ObservableObject
     private readonly GameRunner _runner;
     private readonly DispatcherTimer _saveTimer;
     private readonly DispatcherTimer _logTimer;
+    private readonly DispatcherTimer _modSearchDebounceTimer;
     private readonly HashSet<Instance> _dirty = new();
     private readonly StringBuilder _logSb = new();
     private readonly object _logLock = new();
@@ -517,6 +518,12 @@ public partial class MainViewModel : ObservableObject
         _saveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
         _saveTimer.Tick += (_, _) => FlushSave();
         _logTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+        _modSearchDebounceTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(450) };
+        _modSearchDebounceTimer.Tick += (_, _) =>
+        {
+            _modSearchDebounceTimer.Stop();
+            if (!_loading && !IsBusy) _ = SearchModsAsync();
+        };
         _logTimer.Tick += (_, _) => FlushLog();
         _logTimer.Start();
 
@@ -1842,6 +1849,13 @@ public partial class MainViewModel : ObservableObject
         RefreshModCompat();
     }
 
+    partial void OnModQueryChanged(string value)
+    {
+        if (_loading) return;
+        _modSearchDebounceTimer.Stop();
+        _modSearchDebounceTimer.Start();
+    }
+
     partial void OnModSourceChanged(string value)
     {
         OnPropertyChanged(nameof(NeedsCurseForgeKey));
@@ -2006,7 +2020,7 @@ public partial class MainViewModel : ObservableObject
         try
         {
             var inst = SelectedInstance;
-            var detail = await new ModBrowser(AppendLog, _config.CurseForgeApiKey).GetDetailAsync(
+            var detail = await new ModBrowser(AppendLog, ApiKeys.Resolve(_config)).GetDetailAsync(
                 hit, inst?.VersionId, inst is { HasLoader: true } ? inst.LoaderType : null, CancellationToken.None);
             if (ModDetailHit == hit) ModDetail = detail;
         }
@@ -2037,7 +2051,7 @@ public partial class MainViewModel : ObservableObject
         IsModVersionsLoading = true;
         try
         {
-            var list = await new ModBrowser(AppendLog, _config.CurseForgeApiKey).GetVersionsAsync(hit, CancellationToken.None);
+            var list = await new ModBrowser(AppendLog, ApiKeys.Resolve(_config)).GetVersionsAsync(hit, CancellationToken.None);
             if (ModDetailHit != hit) return;
 
             foreach (var v in list) ModVersions.Add(v);
@@ -2192,7 +2206,7 @@ public partial class MainViewModel : ObservableObject
             AppendLog($"=== Cài {what} {hit.Title} ({hit.Source}) vào \"{inst.Name}\": Minecraft {mc}" +
                       (hit.Kind == ModKind.Mod ? $", {inst.LoaderLabel}" : "") +
                       (ver != null ? $", bản đã chọn: {ver.Name}" : "") + " ===");
-            var res = await new ModBrowser(AppendLog, _config.CurseForgeApiKey).InstallAsync(
+            var res = await new ModBrowser(AppendLog, ApiKeys.Resolve(_config)).InstallAsync(
                 hit, mc, inst.LoaderType, inst.GameDir, Report, cts.Token, ver?.Id);
 
             Progress = 100;
@@ -2318,7 +2332,7 @@ public partial class MainViewModel : ObservableObject
         _cts = cts;
         try
         {
-            var browser = new ModBrowser(AppendLog, _config.CurseForgeApiKey);
+            var browser = new ModBrowser(AppendLog, ApiKeys.Resolve(_config));
 
             // Không chọn bản cụ thể mà có lọc Minecraft: lấy bản mới nhất hợp với phiên bản đó
             var filter = ValidModMc();
@@ -2652,7 +2666,7 @@ public partial class MainViewModel : ObservableObject
             }
 
             // 2. Tải mod và chép file cấu hình vào thư mục game của instance
-            var result = await new ModpackInstaller(AppendLog, _config.CurseForgeApiKey)
+            var result = await new ModpackInstaller(AppendLog, ApiKeys.Resolve(_config))
                 .InstallAsync(path, info, target.GameDir, Report, cts.Token);
 
             // 3. Lưu instance mới

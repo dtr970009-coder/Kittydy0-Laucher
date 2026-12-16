@@ -479,7 +479,7 @@ public class ModpackInstaller
 
     // ---------- CurseForge ----------
 
-    /// <summary>Tra link tải của từng mod qua API CurseForge. Cần CurseForgeApiKey trong config.json.</summary>
+    /// <summary>Tra link tải được CurseForge công bố cho từng mod. Không tự suy đoán CDN khi downloadUrl là null.</summary>
     private async Task<List<ModpackFile>> ResolveCurseFilesAsync(ModpackInfo info, ModpackResult result, CancellationToken ct)
     {
         var list = new List<ModpackFile>();
@@ -520,10 +520,13 @@ public class ModpackInstaller
                 if (name.Length == 0) continue;
                 found.Add(id);
 
-                // downloadUrl có thể null nếu tác giả tắt phân phối bên thứ ba: thử đường dẫn CDN theo quy ước
+                // Tôn trọng chính sách phân phối: downloadUrl null nghĩa là không tải qua launcher.
                 var url = Str(d, "downloadUrl");
                 if (url.Length == 0)
-                    url = $"https://edge.forgecdn.net/files/{id / 1000}/{id % 1000}/{Uri.EscapeDataString(name)}";
+                {
+                    result.Warnings.Add($"{name}: tác giả không cho phép tải qua launcher bên thứ ba; đã bỏ qua file này.");
+                    continue;
+                }
 
                 string? sha1 = null;
                 if (d.TryGetProperty("hashes", out var hs) && hs.ValueKind == JsonValueKind.Array)

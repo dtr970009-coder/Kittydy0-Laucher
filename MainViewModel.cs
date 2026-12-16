@@ -1212,9 +1212,6 @@ public partial class MainViewModel : ObservableObject
                 PlayerName = offlineName;
             }
 
-            if (CurrentAuth == AuthMode.ElyBy)
-                throw new InvalidOperationException("Minecraft Rust hiện hỗ trợ chung tài khoản Microsoft và Offline. Ely.by chưa có giao thức đăng nhập tương thích.");
-
             if (CurrentAuth == AuthMode.Offline &&
                 !Regex.IsMatch(offlineName, "^[A-Za-z0-9_]{3,16}$"))
                 throw new InvalidOperationException("Tên Offline phải dài 3–16 ký tự: chữ, số hoặc dấu gạch dưới.");
@@ -1264,12 +1261,25 @@ public partial class MainViewModel : ObservableObject
             if (effectiveMode == GraphicsMode.Vanilla)
             {
                 AppendLog("[Rust] Đang chạy Minecraft Java thường bằng GameRunner thay cho Horizon.");
-                SunriseStatus = "Vulkan không khả dụng hoặc đã chọn Minecraft thường. Đang chạy Minecraft Java 26.3...";
+                SunriseStatus = requestedMode == GraphicsMode.Auto
+                    ? "Vulkan không khả dụng và chưa cấu hình Alternative. Đang chạy Minecraft Java 26.3..."
+                    : "Đã chọn Minecraft thường. Đang chạy Minecraft Java 26.3...";
                 StatusText = "Đang chuẩn bị Minecraft Java thường...";
 
-                var vanillaSession = microsoftSession ?? MSession.CreateOfflineSession(offlineName);
+                MSession vanillaSession;
+                string? vanillaExtraJvm = null;
+                if (microsoftSession != null)
+                {
+                    vanillaSession = microsoftSession;
+                }
+                else
+                {
+                    (vanillaSession, vanillaExtraJvm) =
+                        await ResolveSessionAsync(offlineName, _cts.Token).ConfigureAwait(false);
+                }
+
                 var vanillaProcess = await _runner.LaunchAsync(
-                    inst, vanillaSession, null, _config, Report, _cts.Token).ConfigureAwait(false);
+                    inst, vanillaSession, vanillaExtraJvm, _config, Report, _cts.Token).ConfigureAwait(false);
                 _game = vanillaProcess;
 
                 inst.LastPlayed = DateTime.Now;
@@ -1286,6 +1296,10 @@ public partial class MainViewModel : ObservableObject
                 if (vanillaProcess.HasExited) OnGameExited(vanillaProcess);
                 return;
             }
+
+            if (CurrentAuth == AuthMode.ElyBy)
+                throw new InvalidOperationException(
+                    "Minecraft Rust/Horizon chỉ hỗ trợ Microsoft hoặc Offline. Chọn Minecraft thường để dùng đăng nhập Ely.by.");
 
             SunriseStatus = "Đang kiểm tra engine Minecraft Rust...";
             StatusText = "Đang chuẩn bị Minecraft Rust...";

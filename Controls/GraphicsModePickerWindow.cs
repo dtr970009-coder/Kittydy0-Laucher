@@ -117,7 +117,7 @@ public sealed class GraphicsModePickerWindow : Window
         parent.Children.Add(button);
     }
 
-    public static GraphicsMode? Show(Window? owner, GraphicsMode currentMode)
+    public static GraphicsMode? Choose(Window? owner, GraphicsMode currentMode)
     {
         var dialog = new GraphicsModePickerWindow(currentMode);
         if (owner != null && owner != dialog)

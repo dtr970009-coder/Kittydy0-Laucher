@@ -54,6 +54,13 @@ public partial class MainViewModel : ObservableObject
         InstallSunriseBuildCommand.NotifyCanExecuteChanged();
 
     [ObservableProperty] private string sunriseStatus = "Sunrise sẽ được tải ở dạng portable vào thư mục KittyDy0, không cần cài đặt riêng.";
+
+    public string[] RustGraphicsModeLabels { get; } =
+        { "Tự động", "Vulkan", "Alternative", "Minecraft thường" };
+
+    [ObservableProperty] private string rustGraphicsModeLabel = "Tự động";
+    [ObservableProperty] private string rustAlternativeArgs = "";
+    [ObservableProperty] private string rustAlternativeEnv = "";
     [ObservableProperty] private string selectedSunriseChannel = "Tất cả";
     [ObservableProperty] private SunriseBuildOption? selectedSunriseBuild;
 
@@ -540,6 +547,12 @@ public partial class MainViewModel : ObservableObject
         DefaultRamGb = Math.Max(2, _config.DefaultRamMb / 1024);
         HideOnPlay = _config.HideLauncherWhilePlaying;
 
+        _config.RustGraphicsSettings ??= new RustGraphicsSettings();
+        RustGraphicsModeLabel = RustGraphicsModeLabels[
+            Math.Clamp((int)_config.RustGraphicsSettings.Mode, 0, RustGraphicsModeLabels.Length - 1)];
+        RustAlternativeArgs = _config.RustGraphicsSettings.AlternativeArgs ?? "";
+        RustAlternativeEnv = _config.RustGraphicsSettings.AlternativeEnv ?? "";
+
         foreach (var i in InstanceStore.LoadAll()) AddInstance(i);
         if (Instances.Count == 0)
         {
@@ -607,6 +620,21 @@ public partial class MainViewModel : ObservableObject
     {
         if (_loading) return;
         _config.DefaultRamMb = value * 1024;
+        _config.Save();
+    }
+
+    partial void OnRustGraphicsModeLabelChanged(string value) => SaveRustGraphicsSettings();
+    partial void OnRustAlternativeArgsChanged(string value) => SaveRustGraphicsSettings();
+    partial void OnRustAlternativeEnvChanged(string value) => SaveRustGraphicsSettings();
+
+    private void SaveRustGraphicsSettings()
+    {
+        if (_loading) return;
+        _config.RustGraphicsSettings ??= new RustGraphicsSettings();
+        var mode = Array.IndexOf(RustGraphicsModeLabels, RustGraphicsModeLabel);
+        if (mode >= 0) _config.RustGraphicsSettings.Mode = (GraphicsMode)mode;
+        _config.RustGraphicsSettings.AlternativeArgs = RustAlternativeArgs ?? "";
+        _config.RustGraphicsSettings.AlternativeEnv = RustAlternativeEnv ?? "";
         _config.Save();
     }
 
@@ -1201,17 +1229,79 @@ public partial class MainViewModel : ObservableObject
                 offlineName = microsoftSession.Username ?? offlineName;
             }
 
+            _config.RustGraphicsSettings ??= new RustGraphicsSettings();
+            var graphicsSettings = _config.RustGraphicsSettings;
+            var requestedMode = graphicsSettings.Mode;
+            var hasAlternativeConfig =
+                !string.IsNullOrWhiteSpace(graphicsSettings.AlternativeArgs) ||
+                !string.IsNullOrWhiteSpace(graphicsSettings.AlternativeEnv);
+            var vulkanAvailable = VulkanProbe.IsAvailable(out var vulkanReason);
+            var effectiveMode = requestedMode;
+
+            if (requestedMode == GraphicsMode.Auto)
+            {
+                effectiveMode = vulkanAvailable
+                    ? GraphicsMode.Vulkan
+                    : hasAlternativeConfig ? GraphicsMode.Alternative : GraphicsMode.Vanilla;
+
+                AppendLog(vulkanAvailable
+                    ? $"[Rust] Graphics Auto: Vulkan khả dụng. {vulkanReason}"
+                    : hasAlternativeConfig
+                        ? $"[Rust] Graphics Auto: Vulkan không khả dụng ({vulkanReason}); chuyển sang Alternative."
+                        : $"[Rust] Graphics Auto: Vulkan không khả dụng ({vulkanReason}); không có AlternativeArgs/Env, chuyển sang Minecraft thường.");
+            }
+            else
+            {
+                AppendLog($"[Rust] Graphics mode được chọn: {requestedMode}. Vulkan probe: {vulkanReason}");
+            }
+
+            if (requestedMode == GraphicsMode.Vulkan && !vulkanAvailable)
+            {
+                // Explicit Vulkan is a user override: warn, but do not block the launch.
+                AppendLog($"[Rust] CẢNH BÁO: đã ép Vulkan nhưng probe không tìm thấy Vulkan ({vulkanReason}). Tiếp tục thử khởi chạy Horizon.");
+            }
+
+            if (effectiveMode == GraphicsMode.Vanilla)
+            {
+                AppendLog("[Rust] Đang chạy Minecraft Java thường bằng GameRunner thay cho Horizon.");
+                SunriseStatus = "Vulkan không khả dụng hoặc đã chọn Minecraft thường. Đang chạy Minecraft Java 26.3...";
+                StatusText = "Đang chuẩn bị Minecraft Java thường...";
+
+                var vanillaSession = microsoftSession ?? MSession.CreateOfflineSession(offlineName);
+                var vanillaProcess = await _runner.LaunchAsync(
+                    inst, vanillaSession, null, _config, Report, _cts.Token).ConfigureAwait(false);
+                _game = vanillaProcess;
+
+                inst.LastPlayed = DateTime.Now;
+                inst.IsInstalled = true;
+                _dirty.Add(inst);
+                FlushSave();
+
+                IsGameRunning = true;
+                Progress = 100;
+                StatusText = "Minecraft Java thường đang chạy (dự phòng đồ họa Rust).";
+                SunriseStatus = "Đang chơi Minecraft Java thường · phiên bản " + inst.VersionId;
+                GameStateChanged?.Invoke(true);
+                vanillaProcess.Exited += (_, _) => Ui(() => OnGameExited(vanillaProcess));
+                if (vanillaProcess.HasExited) OnGameExited(vanillaProcess);
+                return;
+            }
+
             SunriseStatus = "Đang kiểm tra engine Minecraft Rust...";
             StatusText = "Đang chuẩn bị Minecraft Rust...";
             if (string.IsNullOrWhiteSpace(inst.SunriseProfileName))
                 inst.SunriseProfileName = $"KittyDy0-{inst.Id}";
 
+            var alternativeArgs = effectiveMode == GraphicsMode.Alternative
+                ? graphicsSettings.AlternativeArgs
+                : null;
             var build = await _horizonRustService.EnsureReadyAsync(
                 inst,
                 offlineName,
                 microsoftSession != null,
                 AppendLog,
                 message => SunriseStatus = message,
+                alternativeArgs,
                 _cts.Token);
 
             inst.SunriseBuildTag = build;
@@ -1224,7 +1314,9 @@ public partial class MainViewModel : ObservableObject
                 : "Đang mở Minecraft Rust bằng tài khoản Offline...";
             AppendLog($"=== Chạy Minecraft Rust {build} · {offlineName} [{(microsoftSession != null ? "Microsoft" : "Offline")}] ===");
 
-            var process = _horizonRustService.StartGame(inst, offlineName, microsoftSession, AppendLog);
+            var process = _horizonRustService.StartGame(
+                inst, offlineName, microsoftSession, graphicsSettings,
+                effectiveMode == GraphicsMode.Alternative, AppendLog);
             _game = process;
             inst.LastPlayed = DateTime.Now;
             _dirty.Add(inst);
@@ -1300,10 +1392,21 @@ public partial class MainViewModel : ObservableObject
         var code = -1;
         try { code = p.ExitCode; } catch { }
 
+        var exitHex = unchecked((uint)code);
         _game = null;
         IsGameRunning = false;
-        StatusText = code == 0 ? "Game đã thoát." : $"Game thoát với mã {code}. Xem tab Nhật ký.";
-        AppendLog($"=== Game đã thoát (mã {code}) ===");
+        StatusText = code == 0
+            ? "Game đã thoát."
+            : $"Game thoát với mã {code} (0x{exitHex:X8}). Xem tab Nhật ký.";
+        AppendLog($"=== Game đã thoát: ExitCode {code} (0x{exitHex:X8}) ===");
+        if (exitHex == 0xC0000005)
+        {
+            var hint = "Access Violation (0xC0000005): thử Graphics Auto/Alternative/Vanilla, cập nhật driver GPU/Vulkan, " +
+                       "tắt overlay và kiểm tra AlternativeArgs/AlternativeEnv.";
+            AppendLog("[Rust] GỢI Ý: " + hint);
+            StatusText += " Có thể liên quan driver đồ họa hoặc overlay.";
+            SunriseStatus = hint;
+        }
         GameStateChanged?.Invoke(false);
     }
 

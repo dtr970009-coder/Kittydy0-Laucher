@@ -437,9 +437,8 @@ public sealed class HorizonRustService
     }
 
     /// <summary>
-    /// Ensures every direct Maven artifact listed by the SHA-1-verified, build-pinned Mojang manifest
-    /// exists and matches Mojang's SHA-1/size metadata. Only official libraries.minecraft.net
-    /// artifact URLs are accepted; downloads are written atomically under .minecraft/libraries.
+    /// Verifies and repairs every Mojang artifact required by the current Windows x64 platform.
+    /// Platform rules are evaluated before downloads; every written file is checked again afterward.
     /// </summary>
     private async Task EnsureMinecraftLibrariesAsync(
         string minecraftDirectory,
@@ -451,10 +450,11 @@ public sealed class HorizonRustService
         if (!File.Exists(manifestPath))
             throw new FileNotFoundException("Không tìm thấy metadata Minecraft đã xác minh cho Horizon.", manifestPath);
 
-        using var document = JsonDocument.Parse(await File.ReadAllTextAsync(manifestPath, ct).ConfigureAwait(false));
+        using var document = JsonDocument.Parse(
+            await File.ReadAllBytesAsync(manifestPath, ct).ConfigureAwait(false));
         if (!document.RootElement.TryGetProperty("libraries", out var libraries) ||
             libraries.ValueKind != JsonValueKind.Array)
-            throw new InvalidDataException("Metadata Minecraft 26.3 không có danh sách thư viện hợp lệ.");
+            throw new InvalidDataException("Metadata Minecraft không có danh sách libraries hợp lệ.");
 
         var librariesRoot = Path.GetFullPath(Path.Combine(minecraftDirectory, "libraries"));
         Directory.CreateDirectory(librariesRoot);
@@ -462,14 +462,32 @@ public sealed class HorizonRustService
             ? librariesRoot
             : librariesRoot + Path.DirectorySeparatorChar;
 
-        var artifacts = new List<(string RelativePath, string Url, string Sha1, long Size)>();
+        var artifacts = new List<(string Name, string RelativePath, string Url, string Sha1, long Size)>();
+        var skippedForPlatform = 0;
         foreach (var library in libraries.EnumerateArray())
         {
             ct.ThrowIfCancellationRequested();
+
+            var name = library.TryGetProperty("name", out var nameValue)
+                ? nameValue.GetString() ?? "(không có tên)"
+                : "(không có tên)";
+
+            if (!IsLibraryAllowedForWindowsX64(library))
+            {
+                skippedForPlatform++;
+                log?.Invoke($"[Rust] Bỏ qua thư viện không áp dụng cho Windows x64: {name}");
+                continue;
+            }
+
             if (!library.TryGetProperty("downloads", out var downloads) ||
+                downloads.ValueKind != JsonValueKind.Object ||
                 !downloads.TryGetProperty("artifact", out var artifact) ||
                 artifact.ValueKind != JsonValueKind.Object)
-                continue;
+            {
+                throw new InvalidDataException(
+                    $"Thư viện áp dụng cho Windows x64 nhưng thiếu downloads.artifact: {name}. " +
+                    "Launcher dừng để không báo hoàn tất khi chưa xác minh được file.");
+            }
 
             var relativePath = artifact.TryGetProperty("path", out var pathValue)
                 ? pathValue.GetString() ?? ""
@@ -480,16 +498,23 @@ public sealed class HorizonRustService
             var sha1 = artifact.TryGetProperty("sha1", out var shaValue)
                 ? shaValue.GetString() ?? ""
                 : "";
-            var size = artifact.TryGetProperty("size", out var sizeValue) && sizeValue.TryGetInt64(out var parsedSize)
+            var size = artifact.TryGetProperty("size", out var sizeValue) &&
+                       sizeValue.TryGetInt64(out var parsedSize)
                 ? parsedSize
                 : 0L;
 
-            if (string.IsNullOrWhiteSpace(relativePath)) continue;
-            if (string.IsNullOrWhiteSpace(sha1) || sha1.Length != 40 || size <= 0)
-                throw new InvalidDataException("Metadata thiếu SHA-1 hoặc kích thước hợp lệ cho thư viện: " + relativePath);
+            if (string.IsNullOrWhiteSpace(relativePath))
+                throw new InvalidDataException($"Metadata thiếu artifact.path cho thư viện: {name}");
+            if (IsUnsupportedNativeArchitecturePath(relativePath))
+            {
+                skippedForPlatform++;
+                log?.Invoke($"[Rust] Bỏ qua artifact native arm64/x86 không dùng trên Windows x64: {relativePath}");
+                continue;
+            }
+            if (string.IsNullOrWhiteSpace(sha1) || !Regex.IsMatch(sha1, @"^[a-fA-F0-9]{40}$") || size <= 0)
+                throw new InvalidDataException($"Metadata thiếu SHA-1/kích thước hợp lệ cho thư viện: {name} ({relativePath})");
             if (string.IsNullOrWhiteSpace(url))
-                url = "https://libraries.minecraft.net/" +
-                      string.Join("/", relativePath.Replace('\\', '/').Split('/').Select(Uri.EscapeDataString));
+                throw new InvalidDataException($"Metadata thiếu artifact.url cho thư viện: {name} ({relativePath})");
 
             var normalized = relativePath.Replace('/', Path.DirectorySeparatorChar)
                                           .Replace('\\', Path.DirectorySeparatorChar);
@@ -504,47 +529,88 @@ public sealed class HorizonRustService
             if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
                 uri.Scheme != Uri.UriSchemeHttps ||
                 !uri.Host.Equals("libraries.minecraft.net", StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("Nguồn tải thư viện không phải máy chủ thư viện Minecraft chính thức: " + relativePath);
+                throw new InvalidDataException(
+                    "Nguồn tải thư viện không phải libraries.minecraft.net chính thức: " + relativePath);
 
-            artifacts.Add((relativePath, uri.AbsoluteUri, sha1, size));
+            artifacts.Add((name, relativePath, uri.AbsoluteUri, sha1, size));
         }
 
-        var repaired = 0;
-        var checkedCount = 0;
+        if (artifacts.Count == 0)
+            throw new InvalidDataException(
+                "Metadata không có artifact nào áp dụng cho Windows x64; không thể xác nhận thư viện Minecraft.");
+
+        // Duplicate paths must refer to identical bytes; otherwise the manifest is inconsistent.
+        var uniqueArtifacts = new Dictionary<string, (string Name, string RelativePath, string Url, string Sha1, long Size)>(
+            StringComparer.OrdinalIgnoreCase);
         foreach (var artifact in artifacts)
+        {
+            if (uniqueArtifacts.TryGetValue(artifact.RelativePath, out var previous))
+            {
+                if (!previous.Sha1.Equals(artifact.Sha1, StringComparison.OrdinalIgnoreCase) ||
+                    previous.Size != artifact.Size)
+                    throw new InvalidDataException(
+                        $"Metadata khai báo trùng đường dẫn nhưng khác SHA-1/kích thước: {artifact.RelativePath}");
+                continue;
+            }
+
+            uniqueArtifacts.Add(artifact.RelativePath, artifact);
+        }
+
+        var checkedCount = 0;
+        var repaired = 0;
+        foreach (var artifact in uniqueArtifacts.Values)
         {
             ct.ThrowIfCancellationRequested();
             checkedCount++;
-            var destination = Path.Combine(
-                librariesRoot,
-                artifact.RelativePath.Replace('/', Path.DirectorySeparatorChar)
-                                      .Replace('\\', Path.DirectorySeparatorChar));
 
-            if (await IsVerifiedLibraryAsync(destination, artifact.Size, artifact.Sha1, ct).ConfigureAwait(false))
+            var normalized = artifact.RelativePath.Replace('/', Path.DirectorySeparatorChar)
+                                                  .Replace('\\', Path.DirectorySeparatorChar);
+            var destination = Path.GetFullPath(Path.Combine(librariesRoot, normalized));
+            var problem = await GetLibraryFileProblemAsync(
+                destination, artifact.Size, artifact.Sha1, ct).ConfigureAwait(false);
+
+            if (problem == null)
+            {
+                log?.Invoke($"[Rust] Đã xác minh thư viện ({checkedCount}/{uniqueArtifacts.Count}): {artifact.RelativePath}");
                 continue;
+            }
 
-            status?.Invoke($"Đang bổ sung thư viện Minecraft ({checkedCount}/{artifacts.Count}): {Path.GetFileName(destination)}");
+            log?.Invoke($"[Rust] Cần tải/sửa thư viện ({checkedCount}/{uniqueArtifacts.Count}): {artifact.RelativePath} — {problem}");
+            status?.Invoke($"Đang tải/sửa thư viện Minecraft ({checkedCount}/{uniqueArtifacts.Count}): {Path.GetFileName(destination)}");
             Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+
             var temporary = destination + ".kittydy0-download";
             try
             {
-                using var response = await MinecraftLibraryHttp.GetAsync(
-                    artifact.Url, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
-                response.EnsureSuccessStatusCode();
+                var bytes = await MinecraftLibraryHttp.GetByteArrayAsync(artifact.Url, ct).ConfigureAwait(false);
+                if (bytes.LongLength != artifact.Size)
+                    throw new InvalidDataException(
+                        $"Kích thước thư viện tải về không khớp: {artifact.RelativePath}. " +
+                        $"Mong đợi {artifact.Size}, nhận {bytes.LongLength} byte.");
 
-                await using (var source = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false))
-                await using (var target = new FileStream(
-                    temporary, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true))
-                {
-                    await source.CopyToAsync(target, ct).ConfigureAwait(false);
-                }
+                var downloadedSha1 = Convert.ToHexString(
+                    System.Security.Cryptography.SHA1.HashData(bytes));
+                if (!downloadedSha1.Equals(artifact.Sha1, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException(
+                        $"SHA-1 thư viện tải về không khớp: {artifact.RelativePath}. " +
+                        $"Mong đợi {artifact.Sha1}, nhận {downloadedSha1}.");
 
-                if (!await IsVerifiedLibraryAsync(temporary, artifact.Size, artifact.Sha1, ct).ConfigureAwait(false))
-                    throw new InvalidDataException("Kích thước hoặc SHA-1 không khớp metadata Mojang.");
+                await File.WriteAllBytesAsync(temporary, bytes, ct).ConfigureAwait(false);
+                var temporaryProblem = await GetLibraryFileProblemAsync(
+                    temporary, artifact.Size, artifact.Sha1, ct).ConfigureAwait(false);
+                if (temporaryProblem != null)
+                    throw new InvalidDataException(
+                        $"File tạm thư viện không vượt qua xác minh: {artifact.RelativePath} — {temporaryProblem}");
 
                 File.Move(temporary, destination, overwrite: true);
+                var finalProblem = await GetLibraryFileProblemAsync(
+                    destination, artifact.Size, artifact.Sha1, ct).ConfigureAwait(false);
+                if (finalProblem != null)
+                    throw new InvalidDataException(
+                        $"Đã ghi thư viện nhưng file đích vẫn không hợp lệ: {artifact.RelativePath} — {finalProblem}");
+
                 repaired++;
-                log?.Invoke("[Rust] Đã bổ sung thư viện Minecraft: " + artifact.RelativePath);
+                log?.Invoke($"[Rust] Đã tải, xác minh SHA-1 và lưu thư viện: {artifact.RelativePath}");
             }
             catch
             {
@@ -553,21 +619,120 @@ public sealed class HorizonRustService
             }
         }
 
-        log?.Invoke($"[Rust] Đã kiểm tra {artifacts.Count} thư viện Minecraft 26.3; bổ sung {repaired} thư viện còn thiếu hoặc bị lỗi.");
+        // Final pass: never emit a success summary if any required artifact is still absent or invalid.
+        var remaining = new List<string>();
+        foreach (var artifact in uniqueArtifacts.Values)
+        {
+            ct.ThrowIfCancellationRequested();
+            var destination = Path.Combine(
+                librariesRoot,
+                artifact.RelativePath.Replace('/', Path.DirectorySeparatorChar)
+                                     .Replace('\\', Path.DirectorySeparatorChar));
+            var problem = await GetLibraryFileProblemAsync(
+                destination, artifact.Size, artifact.Sha1, ct).ConfigureAwait(false);
+            if (problem != null)
+                remaining.Add($"{artifact.RelativePath} ({problem})");
+        }
+
+        if (remaining.Count > 0)
+        {
+            var details = string.Join("; ", remaining.Take(10));
+            throw new InvalidDataException(
+                $"Còn {remaining.Count} thư viện Minecraft thiếu hoặc sai sau khi kiểm tra lần cuối: {details}");
+        }
+
+        log?.Invoke(
+            $"[Rust] Đã kiểm tra và xác minh đủ {uniqueArtifacts.Count} thư viện/artifact Windows x64; " +
+            $"đã tải/sửa {repaired}; bỏ qua {skippedForPlatform} artifact không áp dụng.");
     }
 
-    private static async Task<bool> IsVerifiedLibraryAsync(
-        string path, long expectedSize, string expectedSha1, CancellationToken ct)
+    /// <summary>
+    /// Minecraft rules are ordered: the last matching rule determines whether a library is allowed.
+    /// The target platform is the launcher's Windows x64 runtime (amd64).
+    /// </summary>
+    private static bool IsLibraryAllowedForWindowsX64(JsonElement library)
     {
-        if (!File.Exists(path)) return false;
+        if (!library.TryGetProperty("rules", out var rules))
+            return true;
+        if (rules.ValueKind != JsonValueKind.Array)
+            throw new InvalidDataException("Trường rules của một thư viện Minecraft không phải mảng.");
+
+        var allowed = false;
+        const string osName = "windows";
+        const string osArchitecture = "amd64";
+        var osVersion = Environment.OSVersion.Version.ToString();
+
+        foreach (var rule in rules.EnumerateArray())
+        {
+            if (!rule.TryGetProperty("action", out var actionValue))
+                throw new InvalidDataException("Một rule Minecraft bị thiếu action.");
+            var action = actionValue.GetString();
+            if (!string.Equals(action, "allow", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(action, "disallow", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Action trong rules Minecraft không hợp lệ: " + action);
+
+            var matches = true;
+            if (rule.TryGetProperty("os", out var os) && os.ValueKind == JsonValueKind.Object)
+            {
+                if (os.TryGetProperty("name", out var nameValue) &&
+                    !string.Equals(nameValue.GetString(), osName, StringComparison.OrdinalIgnoreCase))
+                    matches = false;
+
+                if (matches && os.TryGetProperty("arch", out var archValue))
+                {
+                    var pattern = archValue.GetString();
+                    if (!string.IsNullOrWhiteSpace(pattern) &&
+                        !Regex.IsMatch(osArchitecture, pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+                        matches = false;
+                }
+
+                if (matches && os.TryGetProperty("version", out var versionValue))
+                {
+                    var pattern = versionValue.GetString();
+                    if (!string.IsNullOrWhiteSpace(pattern) &&
+                        !Regex.IsMatch(osVersion, pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+                        matches = false;
+                }
+            }
+
+            if (matches)
+                allowed = string.Equals(action, "allow", StringComparison.OrdinalIgnoreCase);
+        }
+
+        return allowed;
+    }
+
+    private static bool IsUnsupportedNativeArchitecturePath(string relativePath)
+    {
+        // Mojang sometimes publishes platform-native entries as separate libraries with
+        // an OS rule only; filter the explicitly named ARM64 and 32-bit x86 artifacts too.
+        return Regex.IsMatch(
+            relativePath.Replace('\\', '/'),
+            @"(?i)(?:^|[-_/])(?:arm64|aarch64|x86|i[3-6]86)(?:[-_/.]|$)");
+    }
+
+    private static async Task<string?> GetLibraryFileProblemAsync(
+        string path,
+        long expectedSize,
+        string expectedSha1,
+        CancellationToken ct)
+    {
+        if (!File.Exists(path))
+            return "file chưa tồn tại";
+
         var info = new FileInfo(path);
-        if (info.Length != expectedSize) return false;
+        if (info.Length != expectedSize)
+            return $"sai kích thước (cần {expectedSize}, hiện {info.Length} byte)";
 
         await using var stream = new FileStream(
             path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true);
         using var sha1 = System.Security.Cryptography.SHA1.Create();
-        var actual = Convert.ToHexString(await sha1.ComputeHashAsync(stream, ct).ConfigureAwait(false));
-        return actual.Equals(expectedSha1, StringComparison.OrdinalIgnoreCase);
+        var actualSha1 = Convert.ToHexString(
+            await sha1.ComputeHashAsync(stream, ct).ConfigureAwait(false));
+        if (!actualSha1.Equals(expectedSha1, StringComparison.OrdinalIgnoreCase))
+            return $"sai SHA-1 (cần {expectedSha1}, hiện {actualSha1})";
+
+        return null;
     }
 
     private async Task<string> EnsureJdk25HomeAsync(

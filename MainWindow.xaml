@@ -547,6 +547,12 @@
                                         <TextBlock Text="Tên instance" Style="{StaticResource Label}"/>
                                         <TextBox Style="{StaticResource PillTextBox}"
                                                  Text="{Binding SelectedInstance.Name, UpdateSourceTrigger=PropertyChanged}"/>
+                                        <StackPanel Orientation="Horizontal" Margin="0,10,0,12">
+                                            <Button Content="Mở thư mục" Style="{StaticResource PillButton}"
+                                                    Padding="18,8" FontSize="13" Command="{Binding OpenInstanceFolderCommand}"/>
+                                            <Button Content="Đổi tên thư mục" Margin="8,0,0,0" Style="{StaticResource PillButton}"
+                                                    Padding="18,8" FontSize="13" Command="{Binding RenameInstanceFolderCommand}"/>
+                                        </StackPanel>
 
                                         <TextBlock Text="Chế độ đồ họa Rust" Style="{StaticResource Label}"/>
                                         <ComboBox Style="{StaticResource PillComboBox}"

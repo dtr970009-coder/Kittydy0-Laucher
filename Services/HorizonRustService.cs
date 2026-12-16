@@ -1016,7 +1016,7 @@ public sealed class HorizonRustService
                   "các biến AlternativeEnv và tham số AlternativeArgs; thử Auto hoặc Vanilla để đối chiếu."
                 : "";
             throw new InvalidOperationException(
-                $"Sunrise CLI kết thúc với mã {exitCode} (0x{exitHex:X8})." +
+                $"Sunrise CLI ExitCode: decimal {exitCode}, uint {exitHex}, hex 0x{exitHex:X8}." +
                 crashHint +
                 (detail.Length == 0 ? "" : Environment.NewLine + detail));
         }

@@ -1223,7 +1223,7 @@ public partial class MainViewModel : ObservableObject
             // The selected value applies only to this play session; it does not overwrite config.json.
             _config.RustGraphicsSettings ??= new RustGraphicsSettings();
             var savedGraphicsMode = _config.RustGraphicsSettings.Mode;
-            selectedGraphicsMode = GraphicsModePickerWindow.Show(
+            selectedGraphicsMode = GraphicsModePickerWindow.Choose(
                 Application.Current?.MainWindow, savedGraphicsMode);
             if (!selectedGraphicsMode.HasValue)
             {

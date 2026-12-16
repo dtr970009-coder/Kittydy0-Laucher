@@ -72,7 +72,11 @@ public sealed class ModHit : ObservableObject
 
     // ---------- Hiển thị ----------
 
-    public string ActionText => Kind == ModKind.Modpack ? "Tải & nhập" : "Tải về";
+    public bool CanDownload { get; init; } = true;
+    public string ActionText => !CanDownload ? "Mở trang CurseForge" : Kind == ModKind.Modpack ? "Tải & nhập" : "Tải về";
+    public string ActionToolTip => !CanDownload
+        ? "Tác giả không cho phép tải file qua launcher bên thứ ba. Mở trang CurseForge để tải theo cách được hỗ trợ."
+        : "";
 
     public string Subtitle => $"{(Author.Length > 0 ? "bởi " + Author + " · " : "")}{DownloadsText} · {Source}";
 
@@ -404,35 +408,63 @@ public class ModBrowser
 
     private async Task<JsonDocument> GetJsonAsync(string url, bool curse, CancellationToken ct)
     {
-        using var req = new HttpRequestMessage(HttpMethod.Get, url);
-        if (curse) req.Headers.Add("x-api-key", _curseKey);
-        req.Headers.Accept.ParseAdd("application/json");
-
-        HttpResponseMessage resp;
-        try { resp = await Http.SendAsync(req, ct); }
-        catch (HttpRequestException ex) { throw new ModException("Không kết nối được máy chủ. Kiểm tra Internet rồi thử lại.", ex); }
-        catch (TaskCanceledException ex) when (!ct.IsCancellationRequested)
+        for (var attempt = 0; attempt < 3; attempt++)
         {
-            throw new ModException("Máy chủ phản hồi quá lâu. Thử lại sau.", ex);
-        }
+            using var req = new HttpRequestMessage(HttpMethod.Get, url);
+            if (curse) req.Headers.Add("x-api-key", _curseKey);
+            req.Headers.Accept.ParseAdd("application/json");
 
-        using (resp)
-        {
-            if (curse && resp.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)
-                throw new ModException("API key CurseForge không hợp lệ. Kiểm tra \"CurseForgeApiKey\" trong config.json.");
-            if ((int)resp.StatusCode == 429)
-                throw new ModException("Máy chủ đang giới hạn tốc độ. Chờ một chút rồi thử lại.");
-            if (!resp.IsSuccessStatusCode)
-                throw new ModException($"Máy chủ trả về lỗi HTTP {(int)resp.StatusCode}.");
+            HttpResponseMessage resp;
+            try { resp = await Http.SendAsync(req, ct); }
+            catch (HttpRequestException ex) { throw new ModException("Không kết nối được máy chủ. Kiểm tra Internet rồi thử lại.", ex); }
+            catch (TaskCanceledException ex) when (!ct.IsCancellationRequested)
+            {
+                throw new ModException("Máy chủ phản hồi quá lâu. Thử lại sau.", ex);
+            }
 
-            return JsonDocument.Parse(await resp.Content.ReadAsStringAsync(ct));
+            using (resp)
+            {
+                if (curse && resp.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)
+                    throw new ModException("API key CurseForge không hợp lệ hoặc đã hết hạn. Kiểm tra key trong Cài đặt.");
+                if ((int)resp.StatusCode == 429)
+                {
+                    if (attempt == 2) throw new ModException("CurseForge đang giới hạn tốc độ. Hãy chờ rồi bấm Thử lại.");
+                    var wait = resp.Headers.RetryAfter?.Delta ?? TimeSpan.FromSeconds(2 * (attempt + 1));
+                    await Task.Delay(wait > TimeSpan.FromSeconds(15) ? TimeSpan.FromSeconds(15) : wait, ct);
+                    continue;
+                }
+                if (!resp.IsSuccessStatusCode)
+                    throw new ModException($"Máy chủ trả về lỗi HTTP {(int)resp.StatusCode}.");
+
+                return JsonDocument.Parse(await resp.Content.ReadAsStringAsync(ct));
+            }
         }
+        throw new ModException("CurseForge đang giới hạn tốc độ. Hãy thử lại sau.");
     }
 
     private void RequireCurseKey()
     {
         if (_curseKey.Length == 0)
-            throw new ModException("CurseForge cần API key. Điền \"CurseForgeApiKey\" trong config.json (key miễn phí tại console.curseforge.com).");
+            throw new ModException("Chưa có API key CurseForge. Nhập key trong Cài đặt.");
+    }
+
+    public async Task<bool> ValidateCurseForgeKeyAsync(CancellationToken ct)
+    {
+        if (_curseKey.Length == 0) throw new ModException("Hãy nhập API key CurseForge trước.");
+        using var doc = await GetJsonAsync($"{CurseApi}/mods/search?gameId={CurseGameId}&pageSize=1&index=0", true, ct);
+        return doc.RootElement.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Array;
+    }
+
+    private static bool CurseMainFileAllowsDownload(JsonElement mod)
+    {
+        var mainId = Num(mod, "mainFileId");
+        if (mainId <= 0 || !mod.TryGetProperty("latestFiles", out var files) || files.ValueKind != JsonValueKind.Array)
+            return true;
+        foreach (var file in files.EnumerateArray())
+            if (Num(file, "id") == mainId)
+                return !file.TryGetProperty("downloadUrl", out var url) ||
+                       (url.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(url.GetString()));
+        return true;
     }
 
     // ================= Tìm kiếm (có phân trang) =================
@@ -536,6 +568,7 @@ public class ModBrowser
                 Updated = Date(m, "dateModified"),
                 PageUrl = site,
                 IconUrl = icon,
+                CanDownload = CurseMainFileAllowsDownload(m),
                 Builds = builds
             });
         }
@@ -929,6 +962,8 @@ public class ModBrowser
         var f = file.Value;
 
         var (fname, url, sha1) = CurseFileInfo(f);
+        if (string.IsNullOrWhiteSpace(url))
+            throw new ModException($"{title}: tác giả không cho phép tải file qua launcher bên thứ ba. Hãy mở trang CurseForge của dự án.");
 
         ctx.Report(-1, $"Đang tải {fname}...");
         try
@@ -954,13 +989,12 @@ public class ModBrowser
     }
 
     /// <summary>Tên file, link tải (tự suy ra từ CDN nếu tác giả không công khai link) và SHA-1 của một file CurseForge.</summary>
-    private static (string Name, string Url, string? Sha1) CurseFileInfo(JsonElement f)
+    private static (string Name, string? Url, string? Sha1) CurseFileInfo(JsonElement f)
     {
         var id = Num(f, "id");
         var name = Path.GetFileName(Str(f, "fileName"));
         var url = Str(f, "downloadUrl");
-        if (url.Length == 0)
-            url = $"https://edge.forgecdn.net/files/{id / 1000}/{id % 1000}/{Uri.EscapeDataString(name)}";
+        if (url.Length == 0) url = null;
 
         string? sha1 = null;
         if (f.TryGetProperty("hashes", out var hs) && hs.ValueKind == JsonValueKind.Array)
@@ -1021,6 +1055,8 @@ public class ModBrowser
             }
             var file = picked ?? throw new ModException($"{hit.Title}: modpack này chưa có bản để tải.");
             var (name, url, sha1) = CurseFileInfo(file);
+            if (string.IsNullOrWhiteSpace(url))
+                throw new ModException($"{hit.Title}: tác giả không cho phép tải modpack qua launcher bên thứ ba. Hãy tải thủ công từ trang CurseForge.");
             var dest = Path.Combine(cacheDir, name);
             report(-1, $"Đang tải {name}...");
             try { await DownloadFileAsync(new[] { url }, dest, sha1, null, ct); }

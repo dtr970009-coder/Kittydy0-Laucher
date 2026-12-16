@@ -1123,11 +1123,7 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
-        if (InstanceStore.RenameFolder(inst, AppendLog, out var message))
-        {
-            _dirty.Remove(inst);
-            InstanceStore.Save(inst);
-        }
+        InstanceStore.RenameFolder(inst, AppendLog, out var message);
         StatusText = message;
     }
 

@@ -31,8 +31,8 @@ public class AppConfig
     public bool HideLauncherWhilePlaying { get; set; } = true;
     public string? LastInstanceId { get; set; }
 
-    /// <summary>API key CurseForge (tùy chọn, tự điền vào config.json) để tải mod của modpack CurseForge.</summary>
-    public string CurseForgeApiKey { get; set; } = "";
+    /// <summary>API key CurseForge do người dùng nhập, được mã hóa bằng DPAPI.</summary>
+    public string CurseForgeApiKeyProtected { get; set; } = "";
 
     /// <summary>Liquid Glass: true = kính (blur giả lập, viền sáng, animation), false = Dark Flat.</summary>
     public bool LiquidGlass { get; set; } = true;
@@ -78,6 +78,16 @@ public class AppConfig
                 {
                     if (cfg.JavaSource == JavaSourceKind.Global) cfg.JavaSource = JavaSourceKind.Auto;
                     cfg.RustGraphicsSettings ??= new RustGraphicsSettings();
+                    // Di chuyển key dạng rõ từ các phiên bản cũ sang DPAPI, không lưu lại dạng rõ.
+                    using (var legacy = JsonDocument.Parse(File.ReadAllText(AppPaths.ConfigFile)))
+                    {
+                        if (legacy.RootElement.TryGetProperty("CurseForgeApiKey", out var oldKey) &&
+                            oldKey.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(oldKey.GetString()))
+                        {
+                            ApiKeys.SetUserKey(cfg, oldKey.GetString());
+                            cfg.Save();
+                        }
+                    }
                     return cfg;
                 }
             }

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace KittyDy0Launcher;
 
@@ -80,7 +81,7 @@ public static class InstanceStore
     }
 
     /// <summary>Di chuyển instance cũ có thư mục mang ID sang tên dễ đọc. Không đụng tới ID.</summary>
-    public static void MigrateLegacyFolders(IEnumerable<Instance> instances, Action<string> log)
+    public static void MigrateLegacyFolders(IEnumerable<Instance> instances, Action<string> log, AppConfig? config = null)
     {
         var pending = instances.Where(i => string.IsNullOrWhiteSpace(i.FolderName) ||
             string.Equals(i.FolderName, i.Id, StringComparison.OrdinalIgnoreCase)).ToList();
@@ -90,11 +91,11 @@ public static class InstanceStore
             log("Bỏ qua đổi tên thư mục instance lúc khởi động: " + reason);
             return;
         }
-        foreach (var inst in pending) RenameFolderCore(inst, log, out _);
+        foreach (var inst in pending) RenameFolderCore(inst, log, config, out _);
     }
 
     /// <summary>Đổi tên thư mục thủ công; tên hiển thị và phiên bản không tự làm đổi thư mục.</summary>
-    public static bool RenameFolder(Instance inst, Action<string> log, out string message)
+    public static bool RenameFolder(Instance inst, Action<string> log, AppConfig? config, out string message)
     {
         if (!CanMoveFolders(out var reason))
         {
@@ -102,10 +103,10 @@ public static class InstanceStore
             log("Không thể đổi tên thư mục instance: " + reason);
             return false;
         }
-        return RenameFolderCore(inst, log, out message);
+        return RenameFolderCore(inst, log, config, out message);
     }
 
-    private static bool RenameFolderCore(Instance inst, Action<string> log, out string message)
+    private static bool RenameFolderCore(Instance inst, Action<string> log, AppConfig? config, out string message)
     {
         var oldFolderName = string.IsNullOrWhiteSpace(inst.FolderName) ? inst.Id : inst.FolderName;
         var oldDir = Path.Combine(AppPaths.Instances, oldFolderName);

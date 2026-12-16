@@ -708,7 +708,7 @@ public sealed class HorizonRustService
         // an OS rule only; filter the explicitly named ARM64 and 32-bit x86 artifacts too.
         return Regex.IsMatch(
             relativePath.Replace('\\', '/'),
-            @"(?i)(?:^|[-_/])(?:arm64|aarch64|x86|i[3-6]86)(?:[-_/.]|$)");
+            @"(?i)(?:^|[-_/])(?:arm64|aarch64|i[3-6]86)(?:[-_/.]|$)|(?:^|[-_/])x86(?![_-]?64)(?:[-_/.]|$)");
     }
 
     private static async Task<string?> GetLibraryFileProblemAsync(

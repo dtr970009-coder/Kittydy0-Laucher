@@ -26,6 +26,8 @@ public partial class Instance : ObservableObject
     };
 
     [ObservableProperty] private string id = Guid.NewGuid().ToString("N")[..8];
+    // Tên thư mục vật lý; rỗng trong instance mới cho tới khi InstanceStore.Save tạo tên an toàn.
+    [ObservableProperty] private string folderName = "";
     [ObservableProperty] private string name = "Instance mới";
     [ObservableProperty] private string versionId = "";
     // "java" là Minecraft Java/CmlLib; "sunrise" là game Rust chạy qua launcher riêng.
@@ -88,8 +90,8 @@ public partial class Instance : ObservableObject
     [JsonIgnore] public string InstalledText => IsSunrise
         ? (File.Exists(SunriseLauncherPath) ? "Đã tải engine" : "Chưa tải engine")
         : (IsInstalled ? "Đã tải" : "Chưa tải");
-    [JsonIgnore] public string Dir => Path.Combine(AppPaths.Instances, Id);
-    [JsonIgnore] public string GameDir => Path.Combine(Dir, "minecraft");
+    [JsonIgnore] public string Dir => InstanceStore.GetInstanceDir(this);
+    [JsonIgnore] public string GameDir => Path.Combine(InstanceStore.GetInstanceDir(this), "minecraft");
 
     partial void OnEngineChanged(string value)
     {

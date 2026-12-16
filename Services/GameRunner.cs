@@ -27,7 +27,7 @@ public class GameRunner
     /// <param name="session">Phiên đăng nhập (offline, Microsoft hoặc Ely.by).</param>
     /// <param name="extraJvmArg">Tham số JVM thêm, vd -javaagent của authlib-injector khi dùng Ely.by (có thể null).</param>
     public async Task<Process> LaunchAsync(Instance inst, MSession session, string? extraJvmArg, AppConfig cfg,
-        Action<double, string> report, CancellationToken ct)
+        Action<double, string> report, CancellationToken ct, JavaSourceKind? javaSourceOverride = null)
     {
         if (string.IsNullOrWhiteSpace(inst.VersionId))
             throw new InvalidOperationException("Instance chưa chọn phiên bản.");
@@ -35,7 +35,10 @@ public class GameRunner
         // 1. Java
         report(0, "Đang kiểm tra Java...");
         var major = await _catalog.GetRequiredJavaMajorAsync(inst.VersionId, ct);
-        var source = inst.JavaSource == JavaSourceKind.Global ? cfg.JavaSource : inst.JavaSource;
+        // Special launch flows (such as Rust's Vanilla fallback) may select Java independently
+        // without changing the saved per-instance or global preference.
+        var source = javaSourceOverride ??
+            (inst.JavaSource == JavaSourceKind.Global ? cfg.JavaSource : inst.JavaSource);
         _log($"Phiên bản {inst.VersionId} cần Java {JavaManager.Normalize(major)}. Nguồn Java: {source}");
 
         var javaExe = await new JavaManager(_log).ResolveAsync(major, source, inst.JavaPath, report, ct);

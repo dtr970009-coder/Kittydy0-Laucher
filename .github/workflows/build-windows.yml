@@ -16,6 +16,8 @@ jobs:
   build-windows:
     name: Publish Windows x64 and installer
     runs-on: windows-latest
+    env:
+      CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -52,10 +54,8 @@ jobs:
         run: dotnet restore KittyDy0Launcher.csproj
 
       - name: Verify optional CurseForge repository secret
-        if: ${{ secrets.CURSEFORGE_API_KEY != '' }}
+        if: env.CURSEFORGE_API_KEY != ''
         shell: pwsh
-        env:
-          CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
         run: |
           $headers = @{ 'x-api-key' = $env:CURSEFORGE_API_KEY; 'Accept' = 'application/json' }
           try {

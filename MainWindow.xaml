@@ -1066,16 +1066,18 @@
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
                                             <Border CornerRadius="14" Background="{DynamicResource LgBubbleTint}"
+                                                    BorderBrush="#663F2A00" BorderThickness="1"
                                                     Padding="16,13" Margin="0,0,0,10">
                                                 <StackPanel>
-                                                    <TextBlock Text="{Binding Title}" FontWeight="Bold" FontSize="16"
-                                                               TextWrapping="Wrap"/>
+                                                    <TextBlock Text="{Binding Title}" FontWeight="ExtraBold" FontSize="17"
+                                                               TextWrapping="Wrap" Foreground="#241600"/>
                                                     <TextBlock Text="{Binding DateLabel}" Margin="0,4,0,8"
-                                                               FontSize="12" Foreground="{StaticResource SunBrush}"/>
-                                                    <TextBlock Text="{Binding Body}" TextWrapping="Wrap"
-                                                               Foreground="{StaticResource MutedBrush}"/>
+                                                               FontSize="13" FontWeight="SemiBold" Foreground="#704300"/>
+                                                    <TextBlock Text="{Binding Body}" TextWrapping="Wrap" FontSize="13"
+                                                               Foreground="#3E321D"/>
                                                     <TextBlock Text="{Binding Reward}" Margin="0,8,0,0"
-                                                               TextWrapping="Wrap" FontWeight="SemiBold"/>
+                                                               TextWrapping="Wrap" FontSize="13" FontWeight="Bold"
+                                                               Foreground="#241600"/>
                                                 </StackPanel>
                                             </Border>
                                         </DataTemplate>

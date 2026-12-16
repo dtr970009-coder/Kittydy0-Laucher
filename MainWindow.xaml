@@ -650,6 +650,7 @@
                                         <RowDefinition Height="Auto"/>
                                         <RowDefinition Height="Auto"/>
                                         <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
                                     </Grid.RowDefinitions>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="1.05*"/>
@@ -736,6 +737,17 @@
                                         <Button Grid.Column="1" Content="Tìm" Margin="10,0,0,0" Padding="26,10" FontSize="14"
                                                 Style="{StaticResource PillButton}" Command="{Binding SearchModsCommand}"/>
                                     </Grid>
+                                    <Border Grid.Row="3" Grid.ColumnSpan="2" Margin="0,8,0,0" Padding="10,7"
+                                            CornerRadius="10" Background="#22FFB703"
+                                            Visibility="{Binding NeedsCurseForgeKey, Converter={StaticResource BoolToVis}}">
+                                        <DockPanel LastChildFill="True">
+                                            <Button DockPanel.Dock="Right" Content="Mở Cài đặt" Style="{StaticResource PillButton}"
+                                                    Padding="14,5" FontSize="12" Click="CurseForgeSettings_Click"/>
+                                            <TextBlock Text="Chưa có API key CurseForge. Nhập key trong Cài đặt."
+                                                       FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"
+                                                       Foreground="{StaticResource SunBrush}"/>
+                                        </DockPanel>
+                                    </Border>
                                 </Grid>
                             </ContentControl>
 
@@ -776,7 +788,7 @@
                                                                Visibility="{Binding HasWarning, Converter={StaticResource BoolToVis}}"/>
                                                 </StackPanel>
                                                 <StackPanel Grid.Column="2" VerticalAlignment="Center" Width="104">
-                                                    <Button Content="{Binding ActionText}" Style="{StaticResource PillButton}"
+                                                    <Button Content="{Binding ActionText}" ToolTip="{Binding ActionToolTip}" Style="{StaticResource PillButton}"
                                                             Padding="10,7" FontSize="12" Foreground="{StaticResource SunBrush}"
                                                             Command="{Binding DataContext.InstallModCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
                                                             CommandParameter="{Binding}"/>
@@ -896,7 +908,7 @@
                                                     Padding="12,8" FontSize="12" Foreground="{StaticResource SunBrush}"
                                                     Command="{Binding InstallSelectedModVersionCommand}"
                                                     Visibility="{Binding HasModVersions, Converter={StaticResource BoolToVis}}"/>
-                                            <Button Content="{Binding ModDetailHit.ActionText}" Margin="0,6,0,0"
+                                            <Button Content="{Binding ModDetailHit.ActionText}" ToolTip="{Binding ModDetailHit.ActionToolTip}" Margin="0,6,0,0"
                                                     Style="{StaticResource PillButton}" Padding="12,8" FontSize="12"
                                                     Command="{Binding InstallModCommand}" CommandParameter="{Binding ModDetailHit}"/>
                                             <Button Content="Mở trang web" Margin="0,6,0,0"
@@ -1227,6 +1239,26 @@
                                                              IsChecked="{Binding FancyEffects, Mode=TwoWay}"/>
                                         <c:LiquidGlassButton Margin="0,14,0,0" HorizontalAlignment="Left" Content="Đặt lại cá nhân hóa"
                                                              Padding="18,8" FontSize="13" Command="{Binding ResetPersonalizationCommand}"/>
+                                    </StackPanel>
+                                </c:LiquidGlassCard>
+
+                                <c:LiquidGlassCard Margin="0,12,0,4" Padding="18,14">
+                                    <StackPanel>
+                                        <TextBlock Text="CurseForge" FontFamily="{StaticResource HeadFont}" FontWeight="ExtraBold" FontSize="17"/>
+                                        <TextBlock Margin="0,8,0,10" FontSize="12" TextWrapping="Wrap"
+                                                   Foreground="{StaticResource MutedBrush}"
+                                                   Text="Nhập API key để tìm kiếm và tải nội dung CurseForge. Key được mã hóa bằng DPAPI theo tài khoản Windows hiện tại."/>
+                                        <PasswordBox x:Name="CurseForgeKeyBox" Height="38" Padding="10,7"
+                                                     Background="#22101010" Foreground="{StaticResource TextBrush}"
+                                                     BorderBrush="#44FFFFFF" BorderThickness="1"
+                                                     ToolTip="API key CurseForge"/>
+                                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                            <Button Content="Lưu và kiểm tra" Style="{StaticResource PillButton}"
+                                                    Padding="18,8" FontSize="13" Click="CurseForgeKeyTest_Click"/>
+                                            <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" FontSize="12"
+                                                       TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"
+                                                       Text="{Binding CurseForgeKeyStatus}"/>
+                                        </StackPanel>
                                     </StackPanel>
                                 </c:LiquidGlassCard>
 

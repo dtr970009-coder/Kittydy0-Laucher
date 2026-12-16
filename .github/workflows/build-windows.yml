@@ -51,9 +51,23 @@ jobs:
       - name: Restore
         run: dotnet restore KittyDy0Launcher.csproj
 
-      - name: Publish self-contained Windows x64
+      - name: Verify optional CurseForge repository secret
+        if: ${{ secrets.CURSEFORGE_API_KEY != '' }}
+        shell: pwsh
         env:
           CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
+        run: |
+          $headers = @{ 'x-api-key' = $env:CURSEFORGE_API_KEY; 'Accept' = 'application/json' }
+          try {
+            $null = Invoke-RestMethod -Method Get -Uri 'https://api.curseforge.com/v1/mods/search?gameId=432&pageSize=1&index=0' -Headers $headers
+            Write-Host 'CurseForge API secret validated.'
+          } catch {
+            $code = [int]$_.Exception.Response.StatusCode
+            if ($code -eq 401 -or $code -eq 403) { throw 'CurseForge API secret is invalid or expired.' }
+            throw 'CurseForge API validation failed. Check network access and try again.'
+          }
+
+      - name: Publish self-contained Windows x64
         run: >
           dotnet publish KittyDy0Launcher.csproj
           --configuration Release

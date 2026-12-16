@@ -252,7 +252,7 @@ public static class InstanceStore
             return rewritten;
         }
         if (node is JsonValue value && value.TryGetValue<string>(out var text))
-            return JsonValue.Create(RewriteMovedPath(text, oldRoot, newRoot));
+            return JsonValue.Create(RewriteMovedPath(text ?? "", oldRoot, newRoot));
         return node?.DeepClone();
     }
     private static string RewriteMovedPath(string path, string oldRoot, string newRoot)

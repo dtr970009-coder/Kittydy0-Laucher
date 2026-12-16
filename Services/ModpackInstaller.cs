@@ -45,7 +45,7 @@ public class ModpackInstaller
     private static readonly HashSet<string> AllowedHosts = new(StringComparer.OrdinalIgnoreCase)
     {
         "cdn.modrinth.com", "github.com", "raw.githubusercontent.com", "gitlab.com",
-        "edge.forgecdn.net", "mediafilez.forgecdn.net"
+        "edge.forgecdn.net", "mediafilez.forgecdn.net", "media.forgecdn.net", "media.curseforge.com", "cdn.curseforge.com"
     };
 
     // Tên thư mục/file quen thuộc dùng để đoán thư mục gốc của zip thường

@@ -329,7 +329,7 @@ public class ModBrowser
     private static readonly HttpClient Http = CreateClient();
     private static readonly HashSet<string> AllowedHosts = new(StringComparer.OrdinalIgnoreCase)
     {
-        "cdn.modrinth.com", "edge.forgecdn.net", "mediafilez.forgecdn.net"
+        "cdn.modrinth.com", "edge.forgecdn.net", "mediafilez.forgecdn.net", "media.forgecdn.net", "media.curseforge.com", "cdn.curseforge.com"
     };
 
     private readonly Action<string> _log;

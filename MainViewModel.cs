@@ -552,6 +552,7 @@ public partial class MainViewModel : ObservableObject
         catch (Exception ex) { AppendLog("Không khởi tạo được đăng nhập Microsoft: " + ex.Message); }
         GlobalJavaLabel = Instance.JavaSourceLabels[(int)_config.JavaSource];
         HasCurseForgeKey = !string.IsNullOrWhiteSpace(ApiKeys.Resolve(_config));
+        if (HasCurseForgeKey) ModSources.Add("CurseForge");
         CurseForgeKeyStatus = HasCurseForgeKey ? "Đã có API key CurseForge. Có thể kiểm tra lại bất cứ lúc nào." : "Chưa cấu hình API key CurseForge.";
         DefaultRamGb = Math.Max(2, _config.DefaultRamMb / 1024);
         HideOnPlay = _config.HideLauncherWhilePlaying;
@@ -1728,13 +1729,13 @@ public partial class MainViewModel : ObservableObject
             : new ModrinthService(AppendLog);
 
 
-    public string[] ModSources { get; } = { "Modrinth", "CurseForge" };
+    public ObservableCollection<string> ModSources { get; } = new() { "Modrinth" };
     public ObservableCollection<ModHit> ModResults { get; } = new();
 
     [ObservableProperty] private string modSource = "Modrinth";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(NeedsCurseForgeKey))] private bool hasCurseForgeKey;
     [ObservableProperty] private string curseForgeKeyStatus = "Chưa cấu hình API key CurseForge.";
-    public bool NeedsCurseForgeKey => ModSource == "CurseForge" && !HasCurseForgeKey;
+    public bool NeedsCurseForgeKey => !HasCurseForgeKey;
     [ObservableProperty] private string modQuery = "";
     [ObservableProperty] private string modStatus = "";
 
@@ -1873,6 +1874,12 @@ public partial class MainViewModel : ObservableObject
         ApiKeys.SetUserKey(_config, key);
         _config.Save();
         HasCurseForgeKey = !string.IsNullOrWhiteSpace(ApiKeys.Resolve(_config));
+        if (HasCurseForgeKey && !ModSources.Contains("CurseForge")) ModSources.Add("CurseForge");
+        if (!HasCurseForgeKey)
+        {
+            ModSources.Remove("CurseForge");
+            if (ModSource == "CurseForge") ModSource = "Modrinth";
+        }
         if (!HasCurseForgeKey)
         {
             CurseForgeKeyStatus = "Chưa nhập API key CurseForge.";

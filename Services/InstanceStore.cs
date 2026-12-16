@@ -201,12 +201,42 @@ public static class InstanceStore
             inst.FolderName = oldFolderName;
             inst.JavaPath = oldJavaPath;
             inst.SunriseLauncherPath = oldSunrisePath;
+            if (config != null) config.BackgroundImage = oldBackgroundImage;
+            try
+            {
+                if (appConfigBackupCreated && File.Exists(appConfigBackup))
+                    File.Copy(appConfigBackup, AppPaths.ConfigFile, true);
+                if (horizonConfigBackupCreated && File.Exists(horizonConfigPath + ".bak"))
+                    File.Copy(horizonConfigPath + ".bak", horizonConfigPath, true);
+            }
+            catch (Exception configRollbackEx)
+            {
+                log("CẢNH BÁO: không khôi phục được toàn bộ cấu hình phụ: " + configRollbackEx.Message);
+            }
             message = "Không đổi được thư mục instance; đã giữ/khôi phục tên cũ. " + ex.Message;
             log(message);
             return false;
         }
     }
 
+    private static JsonNode? RewriteJsonPaths(JsonNode? node, string oldRoot, string newRoot)
+    {
+        if (node is JsonObject obj)
+        {
+            var rewritten = new JsonObject();
+            foreach (var pair in obj) rewritten[pair.Key] = RewriteJsonPaths(pair.Value, oldRoot, newRoot);
+            return rewritten;
+        }
+        if (node is JsonArray array)
+        {
+            var rewritten = new JsonArray();
+            foreach (var item in array) rewritten.Add(RewriteJsonPaths(item, oldRoot, newRoot));
+            return rewritten;
+        }
+        if (node is JsonValue value && value.TryGetValue<string>(out var text))
+            return JsonValue.Create(RewriteMovedPath(text, oldRoot, newRoot));
+        return node?.DeepClone();
+    }
     private static string RewriteMovedPath(string path, string oldRoot, string newRoot)
     {
         if (string.IsNullOrWhiteSpace(path)) return path;

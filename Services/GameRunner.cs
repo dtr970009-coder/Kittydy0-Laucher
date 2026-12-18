@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Net;
+using System.Net.Http;
 using System.Text.RegularExpressions;
 using CmlLib.Core;
 using CmlLib.Core.Auth;
@@ -55,7 +57,11 @@ public class GameRunner
         Directory.CreateDirectory(inst.GameDir);
         Directory.CreateDirectory(AppPaths.Shared);
 
-        var launcher = new MinecraftLauncher(new MinecraftPath(AppPaths.Shared));
+        var minecraftPath = new MinecraftPath(AppPaths.Shared);
+        using var httpClient = CreateMinecraftHttpClient();
+        var launcherParameters = MinecraftLauncherParameters.CreateDefault(minecraftPath, httpClient);
+        launcherParameters.VersionLoader = new MojangVersionLoaderWithFallback(minecraftPath, httpClient, _log);
+        var launcher = new MinecraftLauncher(launcherParameters);
         launcher.FileProgressChanged += (_, e) =>
         {
             var pct = e.TotalTasks > 0 ? (double)e.ProgressedTasks / e.TotalTasks * 100 : 0;
@@ -68,7 +74,7 @@ public class GameRunner
             Session = session,
             MaximumRamMb = inst.RamMb
         };
-        var process = await launcher.InstallAndBuildProcessAsync(launchId, option);
+        var process = await launcher.InstallAndBuildProcessAsync(launchId, option, ct);
         ct.ThrowIfCancellationRequested();
 
         // 3. Chỉnh tiến trình: Java riêng, thư mục game riêng của instance, tham số thêm
@@ -108,6 +114,30 @@ public class GameRunner
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
         return process;
+    }
+
+    /// <summary>
+    /// HTTP client riêng cho tải Minecraft: giới hạn kết nối đồng thời và làm mới pool định kỳ
+    /// để tránh tái sử dụng socket cũ. Không bỏ qua hoặc hạ cấp xác minh chứng chỉ TLS.
+    /// </summary>
+    private static HttpClient CreateMinecraftHttpClient()
+    {
+        var handler = new SocketsHttpHandler
+        {
+            AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate | DecompressionMethods.Brotli,
+            ConnectTimeout = TimeSpan.FromSeconds(25),
+            MaxConnectionsPerServer = 6,
+            PooledConnectionLifetime = TimeSpan.FromMinutes(3),
+            PooledConnectionIdleTimeout = TimeSpan.FromMinutes(2)
+        };
+
+        var client = new HttpClient(handler)
+        {
+            Timeout = TimeSpan.FromMinutes(5)
+        };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("KittyDy0Launcher/5.2");
+        client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+        return client;
     }
 
     // ---------- Xử lý tham số dòng lệnh ----------

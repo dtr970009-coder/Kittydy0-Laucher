@@ -106,7 +106,24 @@ public sealed class ModHit : ObservableObject
         }
     }
 
-    public string UpdatedText => Updated?.LocalDateTime.ToString("dd/MM/yyyy") ?? "—";
+    /// <summary>Hiển thị thời gian cập nhật tương đối giống Modrinth.</summary>
+    public string UpdatedText
+    {
+        get
+        {
+            if (Updated is not { } updated) return "—";
+            var age = DateTimeOffset.UtcNow - updated.ToUniversalTime();
+            if (age < TimeSpan.FromMinutes(1)) return "vừa xong";
+            if (age < TimeSpan.FromHours(1)) return $"{Math.Max(1, (int)age.TotalMinutes)} phút trước";
+            if (age < TimeSpan.FromDays(1)) return $"{Math.Max(1, (int)age.TotalHours)} giờ trước";
+            if (age < TimeSpan.FromDays(2)) return "hôm qua";
+            if (age < TimeSpan.FromDays(7)) return $"{(int)age.TotalDays} ngày trước";
+            if (age < TimeSpan.FromDays(30)) return $"{Math.Max(1, (int)(age.TotalDays / 7))} tuần trước";
+            if (age < TimeSpan.FromDays(365)) return $"{Math.Max(1, (int)(age.TotalDays / 30))} tháng trước";
+            return $"{Math.Max(1, (int)(age.TotalDays / 365))} năm trước";
+        }
+    }
+
     public string FollowsText => Follows > 0 ? CompactCount(Follows) : "—";
 
     private static string FormatCategory(string value)

@@ -679,8 +679,7 @@
                                         </ListBox.ItemContainerStyle>
                                         <ListBox.ItemTemplate>
                                             <DataTemplate>
-                                                <Border CornerRadius="12" BorderThickness="1" Padding="12"
-                                                        Background="#241A1A20" BorderBrush="#3BFFFFFF">
+                                                <Border CornerRadius="12" BorderThickness="1" Padding="12">
                                                     <Border.Style>
                                                         <Style TargetType="{x:Type Border}">
                                                             <Setter Property="Background" Value="#241A1A20"/>
@@ -893,6 +892,25 @@
                                                                    FontSize="11" Foreground="{StaticResource MutedBrush}"
                                                                    Visibility="{Binding IsModVersionsLoading, Converter={StaticResource BoolToVis}}"/>
 
+                                                        <Grid Margin="0,0,0,4">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="1.05*"/>
+                                                                <ColumnDefinition Width="1.1*"/>
+                                                                <ColumnDefinition Width="0.8*"/>
+                                                                <ColumnDefinition Width="0.75*"/>
+                                                                <ColumnDefinition Width="0.55*"/>
+                                                            </Grid.ColumnDefinitions>
+                                                            <TextBlock Text="Phiên bản" FontSize="9.5" FontWeight="SemiBold"
+                                                                       Foreground="{StaticResource MutedBrush}"/>
+                                                            <TextBlock Grid.Column="1" Text="Minecraft" FontSize="9.5" FontWeight="SemiBold"
+                                                                       Foreground="{StaticResource MutedBrush}"/>
+                                                            <TextBlock Grid.Column="2" Text="Loader" FontSize="9.5" FontWeight="SemiBold"
+                                                                       Foreground="{StaticResource MutedBrush}"/>
+                                                            <TextBlock Grid.Column="3" Text="Ngày phát hành" FontSize="9.5" FontWeight="SemiBold"
+                                                                       Foreground="{StaticResource MutedBrush}"/>
+                                                            <TextBlock Grid.Column="4" Text="Dung lượng" FontSize="9.5" FontWeight="SemiBold"
+                                                                       Foreground="{StaticResource MutedBrush}"/>
+                                                        </Grid>
                                                         <ListBox ItemsSource="{Binding ModVersions}"
                                                                  SelectedItem="{Binding SelectedModVersion, Mode=TwoWay}"
                                                                  MaxHeight="230" Background="Transparent" BorderThickness="0"
@@ -947,8 +965,7 @@
                                                         </ListBox>
 
                                                         <TextBlock Text="Thông tin bổ sung" FontSize="12.5" FontWeight="SemiBold"
-                                                                   Foreground="{StaticResource SunBrush}" Margin="0,12,0,6"
-                                                                   Visibility="{Binding ModDetail.Rows.Count, Converter={StaticResource BoolToVis}}"/>
+                                                                   Foreground="{StaticResource SunBrush}" Margin="0,12,0,6"/>
                                                         <ItemsControl ItemsSource="{Binding ModDetail.Rows}">
                                                             <ItemsControl.ItemTemplate>
                                                                 <DataTemplate>

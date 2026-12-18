@@ -646,107 +646,353 @@
                                                VerticalAlignment="Center" Margin="12,0,0,0"/>
                                 </DockPanel>
 
-                                <DataGrid Grid.Row="1"
-                                          ItemsSource="{Binding ModResults}"
-                                          SelectedItem="{Binding SelectedModHit, Mode=TwoWay}"
-                                          AutoGenerateColumns="False"
-                                          IsReadOnly="True"
-                                          CanUserAddRows="False"
-                                          CanUserDeleteRows="False"
-                                          CanUserReorderColumns="False"
-                                          CanUserResizeRows="False"
-                                          CanUserSortColumns="False"
-                                          HeadersVisibility="Column"
-                                          SelectionMode="Single"
-                                          SelectionUnit="FullRow"
-                                          RowHeaderWidth="0"
-                                          GridLinesVisibility="Horizontal"
-                                          HorizontalGridLinesBrush="#22FFFFFF"
-                                          VerticalGridLinesBrush="#00000000"
-                                          Background="#10000000"
-                                          Foreground="{StaticResource TextBrush}"
-                                          BorderBrush="#26FFE57F"
-                                          BorderThickness="1"
-                                          RowBackground="#10000000"
-                                          AlternatingRowBackground="#12FFFFFF"
-                                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                          ScrollViewer.VerticalScrollBarVisibility="Auto"
-                                          ScrollViewer.CanContentScroll="True"
-                                          EnableRowVirtualization="True"
-                                          VirtualizingPanel.VirtualizationMode="Recycling">
-                                    <DataGrid.ColumnHeaderStyle>
-                                        <Style TargetType="{x:Type DataGridColumnHeader}">
-                                            <Setter Property="Background" Value="#332B1717"/>
-                                            <Setter Property="Foreground" Value="{StaticResource SunBrush}"/>
-                                            <Setter Property="FontWeight" Value="SemiBold"/>
-                                            <Setter Property="FontSize" Value="12"/>
-                                            <Setter Property="Padding" Value="12,10"/>
-                                            <Setter Property="BorderBrush" Value="#33FFE57F"/>
-                                            <Setter Property="BorderThickness" Value="0,0,0,1"/>
-                                        </Style>
-                                    </DataGrid.ColumnHeaderStyle>
-                                    <DataGrid.CellStyle>
-                                        <Style TargetType="{x:Type DataGridCell}">
-                                            <Setter Property="Background" Value="Transparent"/>
-                                            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
-                                            <Setter Property="BorderThickness" Value="0"/>
-                                            <Setter Property="Padding" Value="11,8"/>
-                                            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-                                            <Style.Triggers>
-                                                <Trigger Property="IsSelected" Value="True">
-                                                    <Setter Property="Background" Value="#55FFB703"/>
-                                                    <Setter Property="Foreground" Value="#FFFFF4D0"/>
-                                                </Trigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </DataGrid.CellStyle>
-                                    <DataGrid.RowStyle>
-                                        <Style TargetType="{x:Type DataGridRow}">
-                                            <Setter Property="MinHeight" Value="42"/>
-                                            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
-                                            <Setter Property="BorderBrush" Value="#18FFFFFF"/>
-                                            <Setter Property="BorderThickness" Value="0,0,0,1"/>
-                                            <Style.Triggers>
-                                                <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter Property="Background" Value="#20FFE57F"/>
-                                                </Trigger>
-                                                <Trigger Property="IsSelected" Value="True">
-                                                    <Setter Property="Background" Value="#28FFB703"/>
-                                                </Trigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </DataGrid.RowStyle>
-                                    <DataGrid.Columns>
-                                        <DataGridTemplateColumn Header="Tên mod / gói" Width="2.2*">
-                                            <DataGridTemplateColumn.CellTemplate>
-                                                <DataTemplate>
-                                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                        <Grid Width="32" Height="32" Margin="0,0,10,0">
-                                                            <Border CornerRadius="8" Background="{Binding PlaceholderBrush}"
+                                <!-- Danh sách card ngang kiểu Modrinth -->
+                                <Grid Grid.Row="1">
+                                    <ListBox ItemsSource="{Binding ModResults}"
+                                             SelectedItem="{Binding SelectedModHit, Mode=TwoWay}"
+                                             Background="Transparent" BorderThickness="0"
+                                             Foreground="{StaticResource TextBrush}"
+                                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                             ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                             ScrollViewer.CanContentScroll="True"
+                                             ScrollViewer.PanningMode="VerticalOnly"
+                                             VirtualizingPanel.IsVirtualizing="True"
+                                             VirtualizingPanel.VirtualizationMode="Recycling">
+                                        <ListBox.ItemContainerStyle>
+                                            <Style TargetType="{x:Type ListBoxItem}">
+                                                <Setter Property="Padding" Value="0"/>
+                                                <Setter Property="Margin" Value="0,0,0,9"/>
+                                                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                                <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+                                                <Setter Property="Background" Value="Transparent"/>
+                                                <Setter Property="BorderThickness" Value="0"/>
+                                                <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                                                <Setter Property="Template">
+                                                    <Setter.Value>
+                                                        <ControlTemplate TargetType="{x:Type ListBoxItem}">
+                                                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                                                        </ControlTemplate>
+                                                    </Setter.Value>
+                                                </Setter>
+                                            </Style>
+                                        </ListBox.ItemContainerStyle>
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border CornerRadius="12" BorderThickness="1" Padding="12"
+                                                        Background="#241A1A20" BorderBrush="#3BFFFFFF">
+                                                    <Border.Style>
+                                                        <Style TargetType="{x:Type Border}">
+                                                            <Setter Property="Background" Value="#241A1A20"/>
+                                                            <Setter Property="BorderBrush" Value="#3BFFFFFF"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType={x:Type ListBoxItem}}, Path=IsMouseOver}" Value="True">
+                                                                    <Setter Property="Background" Value="#38271E16"/>
+                                                                    <Setter Property="BorderBrush" Value="#A6D99A36"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType={x:Type ListBoxItem}}, Path=IsSelected}" Value="True">
+                                                                    <Setter Property="Background" Value="#382B2116"/>
+                                                                    <Setter Property="BorderBrush" Value="#D9FFB703"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="64"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                        </Grid.ColumnDefinitions>
+
+                                                        <!-- Icon -->
+                                                        <Grid Width="64" Height="64" VerticalAlignment="Top">
+                                                            <Border CornerRadius="12" Background="{Binding PlaceholderBrush}"
                                                                     Visibility="{Binding ShowPlaceholder, Converter={StaticResource BoolToVis}}">
-                                                                <TextBlock Text="{Binding Initial}" FontSize="14" FontWeight="ExtraBold"
+                                                                <TextBlock Text="{Binding Initial}" FontSize="26" FontWeight="ExtraBold"
                                                                            Foreground="#E6FFFFFF" HorizontalAlignment="Center"
                                                                            VerticalAlignment="Center"/>
                                                             </Border>
-                                                            <Border CornerRadius="8"
+                                                            <Border CornerRadius="12"
                                                                     Visibility="{Binding HasIcon, Converter={StaticResource BoolToVis}}">
                                                                 <Border.Background>
                                                                     <ImageBrush ImageSource="{Binding Icon}" Stretch="UniformToFill"/>
                                                                 </Border.Background>
                                                             </Border>
                                                         </Grid>
-                                                        <TextBlock Text="{Binding Title}" VerticalAlignment="Center"
-                                                                   FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+
+                                                        <!-- Tên, tác giả, mô tả, tag -->
+                                                        <Grid Grid.Column="1" Margin="12,0,12,0">
+                                                            <Grid.RowDefinitions>
+                                                                <RowDefinition Height="Auto"/>
+                                                                <RowDefinition Height="Auto"/>
+                                                                <RowDefinition Height="Auto"/>
+                                                            </Grid.RowDefinitions>
+                                                            <Grid Grid.Row="0">
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="*"/>
+                                                                    <ColumnDefinition Width="Auto"/>
+                                                                </Grid.ColumnDefinitions>
+                                                                <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="Bold"
+                                                                           Foreground="{StaticResource TextBrush}"
+                                                                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                                                <TextBlock Grid.Column="1" Text="{Binding Author, StringFormat='by {0}'}"
+                                                                           Margin="8,0,0,0" FontSize="10.5"
+                                                                           Foreground="{StaticResource MutedBrush}"
+                                                                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                                            </Grid>
+                                                            <TextBlock Grid.Row="1" Text="{Binding Description}" Margin="0,5,0,5"
+                                                                       FontSize="11.5" Foreground="{StaticResource MutedBrush}"
+                                                                       TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                                                                       MaxHeight="34"/>
+                                                            <WrapPanel Grid.Row="2" VerticalAlignment="Center">
+                                                                <ItemsControl ItemsSource="{Binding CardTags}">
+                                                                    <ItemsControl.ItemsPanel>
+                                                                        <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                                                                    </ItemsControl.ItemsPanel>
+                                                                    <ItemsControl.ItemTemplate>
+                                                                        <DataTemplate>
+                                                                            <Border CornerRadius="9" BorderThickness="1"
+                                                                                    BorderBrush="#35FFE0A0" Background="#1CFFB703"
+                                                                                    Padding="7,2" Margin="0,0,5,4">
+                                                                                <TextBlock Text="{Binding}" FontSize="9.5"
+                                                                                           Foreground="{StaticResource SunBrush}"/>
+                                                                            </Border>
+                                                                        </DataTemplate>
+                                                                    </ItemsControl.ItemTemplate>
+                                                                </ItemsControl>
+                                                                <TextBlock Text="{Binding MoreCardTagsText}" FontSize="9.5"
+                                                                           Foreground="{StaticResource MutedBrush}"
+                                                                           Margin="1,2,0,0"/>
+                                                            </WrapPanel>
+                                                        </Grid>
+
+                                                        <!-- Thống kê và nút chi tiết -->
+                                                        <StackPanel Grid.Column="2" Width="145" HorizontalAlignment="Right"
+                                                                    VerticalAlignment="Center">
+                                                            <WrapPanel HorizontalAlignment="Right">
+                                                                <StackPanel Orientation="Horizontal" Margin="0,0,9,5">
+                                                                    <TextBlock Text="↓" FontSize="12" Foreground="{StaticResource SunBrush}" Margin="0,0,3,0"/>
+                                                                    <TextBlock Text="{Binding DownloadsText}" FontSize="9.5"
+                                                                               Foreground="{StaticResource MutedBrush}"/>
+                                                                </StackPanel>
+                                                                <StackPanel Orientation="Horizontal" Margin="0,0,0,5">
+                                                                    <TextBlock Text="♡" FontSize="12" Foreground="{StaticResource SunBrush}" Margin="0,0,3,0"/>
+                                                                    <TextBlock Text="{Binding FollowsText}" FontSize="9.5"
+                                                                               Foreground="{StaticResource MutedBrush}"/>
+                                                                </StackPanel>
+                                                            </WrapPanel>
+                                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,0,8">
+                                                                <TextBlock Text="◷" FontSize="12" Foreground="{StaticResource SunBrush}" Margin="0,0,4,0"/>
+                                                                <TextBlock Text="{Binding UpdatedText}" FontSize="9.5"
+                                                                           Foreground="{StaticResource MutedBrush}"/>
+                                                            </StackPanel>
+                                                            <Button Content="Chi tiết" HorizontalAlignment="Right"
+                                                                    MinWidth="92" Style="{StaticResource PillButton}"
+                                                                    Padding="12,6" FontSize="11.5"
+                                                                    Command="{Binding DataContext.ShowModDetailCommand, RelativeSource={RelativeSource AncestorType={x:Type ListBox}}}"
+                                                                    CommandParameter="{Binding}"/>
+                                                        </StackPanel>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+
+                                    <!-- Modal chi tiết nằm trong vùng danh sách, giữ nguyên phân trang phía dưới -->
+                                    <Border Panel.ZIndex="10" Background="#E8100D12" Padding="12"
+                                            Visibility="{Binding IsModDetailOpen, Converter={StaticResource BoolToVis}}">
+                                        <Border Background="#F21A151B" BorderBrush="#9AFFB703"
+                                                BorderThickness="1" CornerRadius="16" Padding="16">
+                                            <Grid>
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto"/>
+                                                    <RowDefinition Height="*"/>
+                                                    <RowDefinition Height="Auto"/>
+                                                </Grid.RowDefinitions>
+
+                                                <DockPanel Grid.Row="0" LastChildFill="True" Margin="0,0,0,10">
+                                                    <Button DockPanel.Dock="Right" Content="Đóng"
+                                                            Style="{StaticResource PillButton}" Padding="14,6"
+                                                            FontSize="11.5" Command="{Binding CloseModDetailCommand}"/>
+                                                    <TextBlock Text="Chi tiết nội dung" FontFamily="{StaticResource HeadFont}"
+                                                               FontSize="18" FontWeight="ExtraBold"
+                                                               Foreground="{StaticResource SunBrush}" VerticalAlignment="Center"/>
+                                                </DockPanel>
+
+                                                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                                                              HorizontalScrollBarVisibility="Disabled"
+                                                              PanningMode="VerticalOnly">
+                                                    <StackPanel>
+                                                        <Grid Margin="0,0,0,12">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="76"/>
+                                                                <ColumnDefinition Width="*"/>
+                                                            </Grid.ColumnDefinitions>
+                                                            <Grid Width="68" Height="68">
+                                                                <Border CornerRadius="13" Background="{Binding ModDetailHit.PlaceholderBrush}"
+                                                                        Visibility="{Binding ModDetailHit.ShowPlaceholder, Converter={StaticResource BoolToVis}}">
+                                                                    <TextBlock Text="{Binding ModDetailHit.Initial}" FontSize="27"
+                                                                               FontWeight="ExtraBold" Foreground="#E6FFFFFF"
+                                                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                                </Border>
+                                                                <Border CornerRadius="13"
+                                                                        Visibility="{Binding ModDetailHit.HasIcon, Converter={StaticResource BoolToVis}}">
+                                                                    <Border.Background>
+                                                                        <ImageBrush ImageSource="{Binding ModDetailHit.Icon}" Stretch="UniformToFill"/>
+                                                                    </Border.Background>
+                                                                </Border>
+                                                            </Grid>
+                                                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="12,0,0,0">
+                                                                <TextBlock Text="{Binding ModDetailHit.Title}" FontSize="17"
+                                                                           FontWeight="ExtraBold" Foreground="{StaticResource TextBrush}"
+                                                                           TextWrapping="Wrap"/>
+                                                                <TextBlock Text="{Binding ModDetailHit.Author, StringFormat='by {0}'}"
+                                                                           Margin="0,4,0,0" FontSize="11.5"
+                                                                           Foreground="{StaticResource MutedBrush}"/>
+                                                                <TextBlock Text="{Binding ModDetailHit.Source}" Margin="0,3,0,0"
+                                                                           FontSize="10.5" Foreground="{StaticResource SunBrush}"/>
+                                                            </StackPanel>
+                                                        </Grid>
+
+                                                        <WrapPanel Margin="0,0,0,12">
+                                                            <Border CornerRadius="9" Background="#1CFFB703" BorderBrush="#35FFE0A0"
+                                                                    BorderThickness="1" Padding="9,5" Margin="0,0,7,6">
+                                                                <TextBlock Text="{Binding ModDetailHit.DownloadsText, StringFormat='↓ {0}'}"
+                                                                           FontSize="10.5" Foreground="{StaticResource SunBrush}"/>
+                                                            </Border>
+                                                            <Border CornerRadius="9" Background="#1CFFB703" BorderBrush="#35FFE0A0"
+                                                                    BorderThickness="1" Padding="9,5" Margin="0,0,7,6">
+                                                                <TextBlock Text="{Binding ModDetailHit.FollowsText, StringFormat='♡ {0}'}"
+                                                                           FontSize="10.5" Foreground="{StaticResource SunBrush}"/>
+                                                            </Border>
+                                                            <Border CornerRadius="9" Background="#1CFFB703" BorderBrush="#35FFE0A0"
+                                                                    BorderThickness="1" Padding="9,5" Margin="0,0,7,6">
+                                                                <TextBlock Text="{Binding ModDetailHit.UpdatedText, StringFormat='◷ {0}'}"
+                                                                           FontSize="10.5" Foreground="{StaticResource SunBrush}"/>
+                                                            </Border>
+                                                        </WrapPanel>
+
+                                                        <TextBlock Text="Mô tả" FontSize="12.5" FontWeight="SemiBold"
+                                                                   Foreground="{StaticResource SunBrush}"/>
+                                                        <TextBlock Text="{Binding ModDetail.Description}" Margin="0,5,0,12"
+                                                                   FontSize="11.5" TextWrapping="Wrap"
+                                                                   Foreground="{StaticResource TextBrush}"/>
+
+                                                        <TextBlock Text="{Binding ModDetail.Error}" Margin="0,0,0,10"
+                                                                   FontSize="11.5" TextWrapping="Wrap"
+                                                                   Foreground="#FFFFB36B"
+                                                                   Visibility="{Binding ModDetail.HasError, Converter={StaticResource BoolToVis}}"/>
+                                                        <TextBlock Text="Đang tải thông tin chi tiết..." Margin="0,0,0,10"
+                                                                   FontSize="11.5" Foreground="{StaticResource MutedBrush}"
+                                                                   Visibility="{Binding IsModDetailLoading, Converter={StaticResource BoolToVis}}"/>
+
+                                                        <TextBlock Text="Phiên bản (Versions)" FontSize="12.5"
+                                                                   FontWeight="SemiBold" Foreground="{StaticResource SunBrush}"
+                                                                   Margin="0,2,0,7"/>
+                                                        <TextBlock Text="Đang tải danh sách phiên bản..."
+                                                                   FontSize="11" Foreground="{StaticResource MutedBrush}"
+                                                                   Visibility="{Binding IsModVersionsLoading, Converter={StaticResource BoolToVis}}"/>
+
+                                                        <ListBox ItemsSource="{Binding ModVersions}"
+                                                                 SelectedItem="{Binding SelectedModVersion, Mode=TwoWay}"
+                                                                 MaxHeight="230" Background="Transparent" BorderThickness="0"
+                                                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                                                 ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                                                 ScrollViewer.PanningMode="VerticalOnly">
+                                                            <ListBox.ItemContainerStyle>
+                                                                <Style TargetType="{x:Type ListBoxItem}">
+                                                                    <Setter Property="Padding" Value="0"/>
+                                                                    <Setter Property="Margin" Value="0,0,0,5"/>
+                                                                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                                                    <Setter Property="Background" Value="Transparent"/>
+                                                                    <Setter Property="BorderThickness" Value="0"/>
+                                                                </Style>
+                                                            </ListBox.ItemContainerStyle>
+                                                            <ListBox.ItemTemplate>
+                                                                <DataTemplate>
+                                                                    <Border CornerRadius="8" Background="#241A1A20"
+                                                                            BorderBrush="#35FFFFFF" BorderThickness="1"
+                                                                            Padding="8,7">
+                                                                        <Grid>
+                                                                            <Grid.ColumnDefinitions>
+                                                                                <ColumnDefinition Width="1.05*"/>
+                                                                                <ColumnDefinition Width="1.1*"/>
+                                                                                <ColumnDefinition Width="0.8*"/>
+                                                                                <ColumnDefinition Width="0.75*"/>
+                                                                                <ColumnDefinition Width="0.55*"/>
+                                                                            </Grid.ColumnDefinitions>
+                                                                            <StackPanel>
+                                                                                <TextBlock Text="{Binding Name}" FontSize="10.5"
+                                                                                           FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                                                                           Foreground="{StaticResource TextBrush}"/>
+                                                                                <TextBlock Text="{Binding Type}" FontSize="9"
+                                                                                           Foreground="{StaticResource MutedBrush}"/>
+                                                                            </StackPanel>
+                                                                            <TextBlock Grid.Column="1" Text="{Binding McVersionsText}"
+                                                                                       FontSize="9.5" TextWrapping="Wrap"
+                                                                                       Foreground="{StaticResource TextBrush}"/>
+                                                                            <TextBlock Grid.Column="2" Text="{Binding LoaderText}"
+                                                                                       FontSize="9.5" TextWrapping="Wrap"
+                                                                                       Foreground="{StaticResource MutedBrush}"/>
+                                                                            <TextBlock Grid.Column="3" Text="{Binding DateText}"
+                                                                                       FontSize="9.5" TextWrapping="Wrap"
+                                                                                       Foreground="{StaticResource MutedBrush}"/>
+                                                                            <TextBlock Grid.Column="4" Text="{Binding FileSizeText}"
+                                                                                       FontSize="9.5" TextWrapping="Wrap"
+                                                                                       Foreground="{StaticResource MutedBrush}"/>
+                                                                        </Grid>
+                                                                    </Border>
+                                                                </DataTemplate>
+                                                            </ListBox.ItemTemplate>
+                                                        </ListBox>
+
+                                                        <TextBlock Text="Thông tin bổ sung" FontSize="12.5" FontWeight="SemiBold"
+                                                                   Foreground="{StaticResource SunBrush}" Margin="0,12,0,6"
+                                                                   Visibility="{Binding ModDetail.Rows.Count, Converter={StaticResource BoolToVis}}"/>
+                                                        <ItemsControl ItemsSource="{Binding ModDetail.Rows}">
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate>
+                                                                    <Grid Margin="0,2">
+                                                                        <Grid.ColumnDefinitions>
+                                                                            <ColumnDefinition Width="125"/>
+                                                                            <ColumnDefinition Width="*"/>
+                                                                        </Grid.ColumnDefinitions>
+                                                                        <TextBlock Text="{Binding Label}" FontSize="10"
+                                                                                   Foreground="{StaticResource MutedBrush}"
+                                                                                   TextWrapping="Wrap"/>
+                                                                        <TextBlock Grid.Column="1" Text="{Binding Value}" FontSize="10.5"
+                                                                                   Foreground="{StaticResource TextBrush}"
+                                                                                   TextWrapping="Wrap"/>
+                                                                    </Grid>
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
+
+                                                        <StackPanel Margin="0,12,0,0"
+                                                                    Visibility="{Binding ModDetail.HasChangelog, Converter={StaticResource BoolToVis}}">
+                                                            <TextBlock Text="Thông tin cập nhật" FontSize="12"
+                                                                       FontWeight="SemiBold" Foreground="{StaticResource SunBrush}"/>
+                                                            <TextBlock Text="{Binding ModDetail.Changelog}" FontSize="10.5"
+                                                                       Margin="0,5,0,0" TextWrapping="Wrap"
+                                                                       Foreground="{StaticResource MutedBrush}"/>
+                                                        </StackPanel>
                                                     </StackPanel>
-                                                </DataTemplate>
-                                            </DataGridTemplateColumn.CellTemplate>
-                                        </DataGridTemplateColumn>
-                                        <DataGridTextColumn Header="Tác giả" Binding="{Binding AuthorLabel}"
-                                                            Width="1.15*"/>
-                                        <DataGridTextColumn Header="Phiên bản hỗ trợ" Binding="{Binding SupportedVersions}"
-                                                            Width="1.25*"/>
-                                    </DataGrid.Columns>
-                                </DataGrid>
+                                                </ScrollViewer>
+
+                                                <StackPanel Grid.Row="2" Orientation="Horizontal"
+                                                            HorizontalAlignment="Right" Margin="0,10,0,0">
+                                                    <Button Content="Cài đặt" Style="{StaticResource PrimaryButton}"
+                                                            Padding="20,8" FontSize="11.5"
+                                                            Command="{Binding InstallSelectedModVersionCommand}"/>
+                                                    <Button Content="Cài bản phù hợp" Margin="8,0,0,0"
+                                                            Style="{StaticResource PillButton}" Padding="14,8"
+                                                            FontSize="11.5" Command="{Binding InstallModCommand}"
+                                                            CommandParameter="{Binding ModDetailHit}"/>
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+                                    </Border>
+                                </Grid>
 
                                 <StackPanel Grid.Row="2" Orientation="Horizontal"
                                             HorizontalAlignment="Center" Margin="0,10,0,0">

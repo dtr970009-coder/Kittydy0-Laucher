@@ -330,8 +330,8 @@ public sealed class ModInstallResult
 }
 
 /// <summary>
-/// Tìm, xem chi tiết và cài mod, resource pack, modpack từ Modrinth (không cần key) và CurseForge
-/// (cần CurseForgeApiKey trong config.json). Mod/resource pack được lọc theo đúng phiên bản Minecraft
+/// Tìm, xem chi tiết và cài mod, resource pack, modpack từ Modrinth và CurseForge.
+/// CurseForge ưu tiên proxy giữ API key trên máy chủ KittyDy0; key cục bộ chỉ là tuỳ chọn tương thích. Mod/resource pack được lọc theo đúng phiên bản Minecraft
 /// (và loader với mod) của instance; mod tự cài kèm các mod phụ thuộc bắt buộc.
 /// </summary>
 public class ModBrowser

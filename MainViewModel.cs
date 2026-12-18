@@ -418,6 +418,7 @@ public partial class MainViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(HasInstance))]
     [NotifyPropertyChangedFor(nameof(NoInstance))]
     [NotifyCanExecuteChangedFor(nameof(PlayCommand))]
+    [NotifyCanExecuteChangedFor(nameof(InstallModCommand))]
     [NotifyCanExecuteChangedFor(nameof(InstallLoaderCommand))]
     [NotifyCanExecuteChangedFor(nameof(InstallSunriseBuildCommand))]
     private Instance? selectedInstance;
@@ -1750,6 +1751,13 @@ public partial class MainViewModel : ObservableObject
     public ObservableCollection<string> ModSources { get; } = new() { "Modrinth" };
     public ObservableCollection<ModHit> ModResults { get; } = new();
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedModActionText))]
+    [NotifyCanExecuteChangedFor(nameof(InstallModCommand))]
+    private ModHit? selectedModHit;
+
+    public string SelectedModActionText => SelectedModHit?.ActionText ?? "Chọn một dòng bên trái";
+
     [ObservableProperty] private string modSource = "Modrinth";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(NeedsCurseForgeKey))] private bool hasCurseForgeKey;
     [ObservableProperty] private string curseForgeKeyStatus = "Chưa cấu hình API key CurseForge.";
@@ -1926,6 +1934,7 @@ public partial class MainViewModel : ObservableObject
     {
         if (_loading) return;
         ModResults.Clear();
+        SelectedModHit = null;
         RefreshModCompat();
         _ = SearchModsAsync(); // đổi loại thì tải lại từ trang 1
     }
@@ -1972,6 +1981,7 @@ public partial class MainViewModel : ObservableObject
         IsModSearching = true;
         ModStatus = $"Đang tải {KindName(kind)} từ {source}...";
         ModResults.Clear();
+        SelectedModHit = null;
         try
         {
             var res = await CreateModSource(source)
@@ -1981,7 +1991,6 @@ public partial class MainViewModel : ObservableObject
             ModTotalPages = Math.Clamp((res.Total + ModBrowser.PageSize - 1) / ModBrowser.PageSize, 1, 500);
             foreach (var h in res.Hits) ModResults.Add(h);
             RefreshModCompat();
-            foreach (var h in res.Hits) _ = h.LoadIconAsync(); // ảnh tải nền, mục nào lỗi sẽ giữ ô chữ cái màu
 
             ModStatus = res.Hits.Count == 0
                 ? $"Không tìm thấy {KindName(kind)} nào trên {source}."
@@ -2123,8 +2132,8 @@ public partial class MainViewModel : ObservableObject
 
     // ----- Tải về -----
 
-    private bool CanInstallMod(ModHit? hit) => !IsBusy && !IsGameRunning &&
-        (hit?.Kind == ModKind.Modpack || SelectedInstance?.IsSunrise != true);
+    private bool CanInstallMod(ModHit? hit) => hit != null && !IsBusy && !IsGameRunning &&
+        (hit.Kind == ModKind.Modpack || SelectedInstance?.IsSunrise != true);
 
     /// <summary>Tải về theo cách tự động: bản hợp với phiên bản Minecraft đang nhắm tới (ô lọc, hoặc instance đang chọn).</summary>
     [RelayCommand(CanExecute = nameof(CanInstallMod))]

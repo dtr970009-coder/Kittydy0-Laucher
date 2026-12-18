@@ -485,29 +485,25 @@ public class ModpackInstaller
         var list = new List<ModpackFile>();
         if (info.CurseFiles.Count == 0) return list;
 
-        if (_curseKey.Length == 0)
-        {
-            result.Warnings.Add(
-                $"Gói CurseForge có {info.CurseFiles.Count} mod nhưng chưa có API key nên launcher chưa tải được chúng. " +
-                "Hãy điền \"CurseForgeApiKey\" trong config.json (lấy key miễn phí tại console.curseforge.com) rồi nhập lại, " +
-                "hoặc chọn bản .mrpack của cùng modpack trên Modrinth.");
-            return list;
-        }
-
         foreach (var chunk in info.CurseFiles.Chunk(100))
         {
             ct.ThrowIfCancellationRequested();
             var body = JsonSerializer.Serialize(new { fileIds = chunk.Select(c => c.FileId).ToArray() });
-            using var req = new HttpRequestMessage(HttpMethod.Post, "https://api.curseforge.com/v1/mods/files")
+            var endpoint = string.IsNullOrWhiteSpace(_curseKey)
+                ? "https://kittydy0.online/api/curseforge/v1/mods/files"
+                : "https://api.curseforge.com/v1/mods/files";
+            using var req = new HttpRequestMessage(HttpMethod.Post, endpoint)
             {
                 Content = new StringContent(body, Encoding.UTF8, "application/json")
             };
-            req.Headers.Add("x-api-key", _curseKey);
+            if (!string.IsNullOrWhiteSpace(_curseKey)) req.Headers.Add("x-api-key", _curseKey);
             req.Headers.Accept.ParseAdd("application/json");
 
             using var resp = await Http.SendAsync(req, ct);
             if (resp.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)
-                throw new InvalidOperationException("API key CurseForge không hợp lệ.");
+                throw new InvalidOperationException(string.IsNullOrWhiteSpace(_curseKey)
+                    ? "API key CurseForge trên máy chủ KittyDy0 không hợp lệ."
+                    : "API key CurseForge đã lưu trên máy này không hợp lệ.");
             resp.EnsureSuccessStatusCode();
 
             using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(ct));

@@ -145,13 +145,6 @@ public partial class MainWindow : LiquidGlassWindow
         ElyPassBox.Clear();
     }
 
-    private async void CurseForgeKeyTest_Click(object sender, RoutedEventArgs e)
-    {
-        var key = CurseForgeKeyBox.Password;
-        CurseForgeKeyBox.Clear();
-        await _vm.SaveAndTestCurseForgeKeyAsync(key);
-    }
-
     private void CurseForgeSettings_Click(object sender, RoutedEventArgs e)
     {
         NavSettings.IsChecked = true;

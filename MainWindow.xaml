@@ -735,7 +735,7 @@
                                                                 <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="Bold"
                                                                            Foreground="{StaticResource TextBrush}"
                                                                            TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                                                                <TextBlock Grid.Column="1" Text="{Binding AuthorLabel, StringFormat='by {0}'}"
+                                                                <TextBlock Grid.Column="1" Text="{Binding AuthorLabel, StringFormat='by {0}'}" MaxWidth="120"
                                                                            Margin="8,0,0,0" FontSize="10.5"
                                                                            Foreground="{StaticResource MutedBrush}"
                                                                            TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
@@ -744,26 +744,21 @@
                                                                        FontSize="11.5" Foreground="{StaticResource MutedBrush}"
                                                                        TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
                                                                        MaxHeight="34"/>
-                                                            <WrapPanel Grid.Row="2" VerticalAlignment="Center">
-                                                                <ItemsControl ItemsSource="{Binding CardTags}">
-                                                                    <ItemsControl.ItemsPanel>
-                                                                        <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
-                                                                    </ItemsControl.ItemsPanel>
-                                                                    <ItemsControl.ItemTemplate>
-                                                                        <DataTemplate>
-                                                                            <Border CornerRadius="9" BorderThickness="1"
-                                                                                    BorderBrush="#35FFE0A0" Background="#1CFFB703"
-                                                                                    Padding="7,2" Margin="0,0,5,4">
-                                                                                <TextBlock Text="{Binding}" FontSize="9.5"
-                                                                                           Foreground="{StaticResource SunBrush}"/>
-                                                                            </Border>
-                                                                        </DataTemplate>
-                                                                    </ItemsControl.ItemTemplate>
-                                                                </ItemsControl>
-                                                                <TextBlock Text="{Binding MoreCardTagsText}" FontSize="9.5"
-                                                                           Foreground="{StaticResource MutedBrush}"
-                                                                           Margin="1,2,0,0"/>
-                                                            </WrapPanel>
+                                                            <ItemsControl Grid.Row="2" ItemsSource="{Binding CardTags}">
+                                                                <ItemsControl.ItemsPanel>
+                                                                    <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                                                                </ItemsControl.ItemsPanel>
+                                                                <ItemsControl.ItemTemplate>
+                                                                    <DataTemplate>
+                                                                        <Border CornerRadius="9" BorderThickness="1"
+                                                                                BorderBrush="#35FFE0A0" Background="#1CFFB703"
+                                                                                Padding="7,2" Margin="0,0,5,4">
+                                                                            <TextBlock Text="{Binding}" FontSize="9.5"
+                                                                                       Foreground="{StaticResource SunBrush}"/>
+                                                                        </Border>
+                                                                    </DataTemplate>
+                                                                </ItemsControl.ItemTemplate>
+                                                            </ItemsControl>
                                                             <TextBlock Grid.Row="3" Text="{Binding Warning, StringFormat='⚠ {0}'}"
                                                                        Margin="0,2,0,0" FontSize="9.5" TextWrapping="Wrap"
                                                                        Foreground="#FFFFB36B"

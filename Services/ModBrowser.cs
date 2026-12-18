@@ -83,6 +83,59 @@ public sealed class ModHit : ObservableObject
     /// <summary>Tác giả hiển thị trong bảng; API đôi khi không cung cấp tên tác giả.</summary>
     public string AuthorLabel => string.IsNullOrWhiteSpace(Author) ? "Không rõ" : Author;
 
+    /// <summary>Các thể loại do nguồn dữ liệu cung cấp (Utility, Optimization, ...).</summary>
+    public List<string> Categories { get; init; } = new();
+
+    /// <summary>Tối đa bốn tag gọn cho card: thể loại trước, sau đó là loader.</summary>
+    public List<string> CardTags
+    {
+        get
+        {
+            var loaderSource = Builds != null
+                ? Builds.Select(b => b.Loader).Where(l => !string.IsNullOrWhiteSpace(l))
+                : Loaders;
+            var loaderTags = loaderSource.Distinct(StringComparer.OrdinalIgnoreCase)
+                .Select(LoaderInstaller.Label);
+            var categoryTags = Categories
+                .Where(c => !string.IsNullOrWhiteSpace(c) && !KnownLoaders.Contains(c.ToLowerInvariant()))
+                .Select(FormatCategory);
+            return categoryTags.Concat(loaderTags)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Take(4)
+                .ToList();
+        }
+    }
+
+    public string MoreCardTagsText
+    {
+        get
+        {
+            var loaderSource = Builds != null
+                ? Builds.Select(b => b.Loader).Where(l => !string.IsNullOrWhiteSpace(l))
+                : Loaders;
+            var all = Categories
+                .Where(c => !string.IsNullOrWhiteSpace(c) && !KnownLoaders.Contains(c.ToLowerInvariant()))
+                .Select(FormatCategory)
+                .Concat(loaderSource.Distinct(StringComparer.OrdinalIgnoreCase).Select(LoaderInstaller.Label))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Count();
+            return all > 4 ? $"+{all - 4}" : "";
+        }
+    }
+
+    public string UpdatedText => Updated?.LocalDateTime.ToString("dd/MM/yyyy") ?? "—";
+    public string FollowsText => Follows > 0 ? CompactCount(Follows) : "—";
+
+    private static string FormatCategory(string value)
+    {
+        var normalized = Regex.Replace(value.Replace('_', ' ').Replace('-', ' '), @"\\s+", " ").Trim();
+        return CultureInfo.InvariantCulture.TextInfo.ToTitleCase(normalized.ToLowerInvariant());
+    }
+
+    private static string CompactCount(long value) =>
+        value >= 1_000_000 ? $"{value / 1_000_000.0:0.#}M" :
+        value >= 1_000 ? $"{value / 1_000.0:0.#}K" : value.ToString("N0", CultureInfo.InvariantCulture);
+
     /// <summary>Khoảng phiên bản Minecraft hỗ trợ, chỉ hiển thị bản phát hành theo dạng 1.xx - 1.xx.</summary>
     public string SupportedVersions
     {
@@ -289,6 +342,19 @@ public sealed class ModVersionInfo
     public string Type { get; init; } = "release";         // release | beta | alpha
     public List<string> McVersions { get; init; } = new(); // bản phát hành Minecraft hỗ trợ, mới nhất trước
     public List<string> Loaders { get; init; } = new();    // fabric/forge/... (rỗng với resource pack)
+    public long FileSize { get; init; }
+
+    public string McVersionsText => McVersions.Count == 0
+        ? "—"
+        : McVersions.Count <= 4 ? string.Join(", ", McVersions)
+        : $"{McVersions[0]}, {McVersions[1]}, {McVersions[2]} +{McVersions.Count - 3}";
+    public string LoaderText => Loaders.Count == 0
+        ? "—"
+        : string.Join(", ", Loaders.Select(LoaderInstaller.Label));
+    public string DateText => Date?.LocalDateTime.ToString("dd/MM/yyyy") ?? "—";
+    public string FileSizeText => FileSize <= 0 ? "—" : FileSize >= 1_048_576
+        ? $"{FileSize / 1_048_576.0:0.#} MB"
+        : FileSize >= 1024 ? $"{FileSize / 1024.0:0.#} KB" : $"{FileSize} B";
 
     /// <summary>Dòng hiển thị trong ô chọn phiên bản: "1.12.2 · Forge · zombie-1.3 · 12/05/2019".</summary>
     public string Display
@@ -554,7 +620,11 @@ public class ModBrowser
                 PageUrl = slug.Length > 0 ? $"https://modrinth.com/{type}/{slug}" : null,
                 IconUrl = Str(h, "icon_url") is { Length: > 0 } ic ? ic : null,
                 Versions = new HashSet<string>(Strings(h, "versions")),
-                Loaders = new HashSet<string>(ModHit.OnlyLoaders(Strings(h, "categories")))
+                Loaders = new HashSet<string>(ModHit.OnlyLoaders(Strings(h, "categories"))),
+                Categories = Strings(h, "categories")
+                    .Where(c => !ModHit.OnlyLoaders(new[] { c }).Any())
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList()
             });
         }
         return new ModSearchResult(list, (int)Math.Min(Num(root, "total_hits"), int.MaxValue));
@@ -576,6 +646,18 @@ public class ModBrowser
             var author = "";
             if (m.TryGetProperty("authors", out var au) && au.ValueKind == JsonValueKind.Array && au.GetArrayLength() > 0)
                 author = Str(au[0], "name");
+
+            var categories = new List<string>();
+            if (m.TryGetProperty("categories", out var categoryArray) && categoryArray.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var category in categoryArray.EnumerateArray())
+                {
+                    var name = category.ValueKind == JsonValueKind.Object
+                        ? Str(category, "name")
+                        : category.ValueKind == JsonValueKind.String ? category.GetString() ?? "" : "";
+                    if (!string.IsNullOrWhiteSpace(name)) categories.Add(name);
+                }
+            }
 
             string? icon = null, site = null;
             if (m.TryGetProperty("logo", out var lg) && lg.ValueKind == JsonValueKind.Object)
@@ -610,6 +692,8 @@ public class ModBrowser
                 PageUrl = site,
                 IconUrl = icon,
                 CanDownload = CurseMainFileAllowsDownload(m),
+                Follows = Num(m, "follows"),
+                Categories = categories,
                 Builds = builds
             });
         }
@@ -643,7 +727,8 @@ public class ModBrowser
                     Date = Date(f, "fileDate"),
                     Type = Num(f, "releaseType") switch { 1 => "release", 2 => "beta", _ => "alpha" },
                     McVersions = McVersions.SortedReleases(gv),
-                    Loaders = ModHit.OnlyLoaders(gv).Distinct().ToList()
+                    Loaders = ModHit.OnlyLoaders(gv).Distinct().ToList(),
+                    FileSize = Num(f, "fileLength")
                 });
             }
             return list.OrderByDescending(v => v.Date ?? DateTimeOffset.MinValue).Take(80).ToList();
@@ -661,7 +746,8 @@ public class ModBrowser
                 Date = Date(v, "date_published"),
                 Type = Str(v, "version_type") is { Length: > 0 } t ? t : "release",
                 McVersions = rel.Count > 0 ? rel : games.Take(2).ToList(),
-                Loaders = ModHit.OnlyLoaders(Strings(v, "loaders")).Distinct().ToList()
+                Loaders = ModHit.OnlyLoaders(Strings(v, "loaders")).Distinct().ToList(),
+                FileSize = PrimaryFile(v) is { } primary ? Num(primary, "size") : 0
             });
             if (list.Count >= 80) break;
         }

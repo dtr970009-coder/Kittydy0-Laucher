@@ -128,7 +128,7 @@ public sealed class ModHit : ObservableObject
 
     private static string FormatCategory(string value)
     {
-        var normalized = Regex.Replace(value.Replace('_', ' ').Replace('-', ' '), @"\\s+", " ").Trim();
+        var normalized = Regex.Replace(value.Replace('_', ' ').Replace('-', ' '), @"\s+", " ").Trim();
         return CultureInfo.InvariantCulture.TextInfo.ToTitleCase(normalized.ToLowerInvariant());
     }
 

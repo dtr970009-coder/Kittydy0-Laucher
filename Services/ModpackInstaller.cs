@@ -36,7 +36,7 @@ public sealed class ModpackResult
 /// <summary>
 /// Đọc và cài modpack:
 /// - .mrpack (Modrinth): tải mod theo modrinth.index.json, kiểm tra mã băm, chép overrides.
-/// - .zip CurseForge (manifest.json): chép overrides; tải mod nếu có CurseForgeApiKey trong config.
+/// - .zip CurseForge (manifest.json): chép overrides; tra file IDs qua proxy KittyDy0 hoặc key cục bộ.
 /// - .zip thường: giải nén thẳng vào thư mục game (tự nhận ra thư mục gốc).
 /// </summary>
 public class ModpackInstaller
@@ -504,6 +504,8 @@ public class ModpackInstaller
                 throw new InvalidOperationException(string.IsNullOrWhiteSpace(_curseKey)
                     ? "API key CurseForge trên máy chủ KittyDy0 không hợp lệ."
                     : "API key CurseForge đã lưu trên máy này không hợp lệ.");
+            if (resp.StatusCode == System.Net.HttpStatusCode.ServiceUnavailable && string.IsNullOrWhiteSpace(_curseKey))
+                throw new InvalidOperationException("Máy chủ KittyDy0 chưa cấu hình CURSEFORGE_API_KEY trên Render.");
             resp.EnsureSuccessStatusCode();
 
             using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(ct));

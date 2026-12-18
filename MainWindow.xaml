@@ -845,7 +845,7 @@
                                                                 <TextBlock Text="{Binding ModDetailHit.Title}" FontSize="17"
                                                                            FontWeight="ExtraBold" Foreground="{StaticResource TextBrush}"
                                                                            TextWrapping="Wrap"/>
-                                                                <TextBlock Text="{Binding ModDetailHit.Author, StringFormat='by {0}'}"
+                                                                <TextBlock Text="{Binding ModDetailHit.AuthorLabel, StringFormat='by {0}'}"
                                                                            Margin="0,4,0,0" FontSize="11.5"
                                                                            Foreground="{StaticResource MutedBrush}"/>
                                                                 <TextBlock Text="{Binding ModDetailHit.Source}" Margin="0,3,0,0"

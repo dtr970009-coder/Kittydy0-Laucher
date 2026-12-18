@@ -80,6 +80,24 @@ public sealed class ModHit : ObservableObject
 
     public string Subtitle => $"{(Author.Length > 0 ? "bởi " + Author + " · " : "")}{DownloadsText} · {Source}";
 
+    /// <summary>Tác giả hiển thị trong bảng; API đôi khi không cung cấp tên tác giả.</summary>
+    public string AuthorLabel => string.IsNullOrWhiteSpace(Author) ? "Không rõ" : Author;
+
+    /// <summary>Khoảng phiên bản Minecraft hỗ trợ, chỉ hiển thị bản phát hành theo dạng 1.xx - 1.xx.</summary>
+    public string SupportedVersions
+    {
+        get
+        {
+            var versions = McVersions.SortedReleases(Builds != null ? Builds.Select(b => b.Mc) : Versions);
+            return versions.Count switch
+            {
+                0 => "—",
+                1 => versions[0],
+                _ => $"{versions[^1]} - {versions[0]}"
+            };
+        }
+    }
+
     public string DownloadsText =>
         Downloads >= 1_000_000 ? $"{Downloads / 1_000_000.0:0.#}M lượt tải" :
         Downloads >= 1_000 ? $"{Downloads / 1_000.0:0.#}K lượt tải" :

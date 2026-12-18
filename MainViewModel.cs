@@ -554,7 +554,9 @@ public partial class MainViewModel : ObservableObject
         GlobalJavaLabel = Instance.JavaSourceLabels[(int)_config.JavaSource];
         HasCurseForgeKey = !string.IsNullOrWhiteSpace(ApiKeys.Resolve(_config));
         if (HasCurseForgeKey) ModSources.Add("CurseForge");
-        CurseForgeKeyStatus = HasCurseForgeKey ? "Đã có API key CurseForge. Có thể kiểm tra lại bất cứ lúc nào." : "Chưa cấu hình API key CurseForge.";
+        CurseForgeKeyStatus = HasCurseForgeKey
+            ? "Đang dùng cấu hình CurseForge đã lưu trên máy này."
+            : "Đang kiểm tra kết nối CurseForge qua máy chủ KittyDy0...";
         DefaultRamGb = Math.Max(2, _config.DefaultRamMb / 1024);
         HideOnPlay = _config.HideLauncherWhilePlaying;
 
@@ -578,6 +580,7 @@ public partial class MainViewModel : ObservableObject
         _loading = false;
         ApplyFilter();
         RefreshManagedJava();
+        _ = RefreshCurseForgeProxyAsync();
         _ = LoadVersionsAsync();
         _ = RestoreMicrosoftAsync();
         _ = RefreshNewsAsync();
@@ -1895,6 +1898,46 @@ public partial class MainViewModel : ObservableObject
         _ = SearchModsAsync(); // đổi nguồn thì tải lại từ trang 1
     }
 
+    /// <summary>Kiểm tra proxy CurseForge trên máy chủ KittyDy0. API key không được tải xuống launcher.</summary>
+    [RelayCommand]
+    private async Task RefreshCurseForgeProxyAsync()
+    {
+        var localKey = ApiKeys.Resolve(_config);
+        if (!string.IsNullOrWhiteSpace(localKey))
+        {
+            HasCurseForgeKey = true;
+            if (!ModSources.Contains("CurseForge")) ModSources.Add("CurseForge");
+            CurseForgeKeyStatus = "Đang dùng API key đã lưu cục bộ.";
+            return;
+        }
+
+        CurseForgeKeyStatus = "Đang kiểm tra kết nối CurseForge...";
+        try
+        {
+            var available = await ModBrowser.IsCurseForgeProxyAvailableAsync(CancellationToken.None);
+            HasCurseForgeKey = available;
+            if (available)
+            {
+                if (!ModSources.Contains("CurseForge")) ModSources.Add("CurseForge");
+                CurseForgeKeyStatus = "Đã kết nối CurseForge qua máy chủ KittyDy0. Không cần nhập API key.";
+                if (ModSource == "CurseForge") await SearchModsAsync();
+            }
+            else
+            {
+                ModSources.Remove("CurseForge");
+                if (ModSource == "CurseForge") ModSource = "Modrinth";
+                CurseForgeKeyStatus = "Máy chủ KittyDy0 chưa cấu hình CurseForge hoặc chưa kết nối được.";
+            }
+        }
+        catch (Exception ex)
+        {
+            HasCurseForgeKey = false;
+            ModSources.Remove("CurseForge");
+            if (ModSource == "CurseForge") ModSource = "Modrinth";
+            CurseForgeKeyStatus = "Không kiểm tra được máy chủ KittyDy0: " + ex.Message;
+        }
+    }
+
     public async Task SaveAndTestCurseForgeKeyAsync(string key)
     {
         ApiKeys.SetUserKey(_config, key);
@@ -1991,6 +2034,7 @@ public partial class MainViewModel : ObservableObject
             ModTotalPages = Math.Clamp((res.Total + ModBrowser.PageSize - 1) / ModBrowser.PageSize, 1, 500);
             foreach (var h in res.Hits) ModResults.Add(h);
             RefreshModCompat();
+            foreach (var h in res.Hits) _ = h.LoadIconAsync(); // tải icon nền; lỗi ảnh sẽ giữ ô thay thế
 
             ModStatus = res.Hits.Count == 0
                 ? $"Không tìm thấy {KindName(kind)} nào trên {source}."

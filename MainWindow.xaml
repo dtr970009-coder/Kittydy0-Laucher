@@ -726,6 +726,7 @@
                                                                 <RowDefinition Height="Auto"/>
                                                                 <RowDefinition Height="Auto"/>
                                                                 <RowDefinition Height="Auto"/>
+                                                                <RowDefinition Height="Auto"/>
                                                             </Grid.RowDefinitions>
                                                             <Grid Grid.Row="0">
                                                                 <Grid.ColumnDefinitions>
@@ -744,7 +745,24 @@
                                                                        FontSize="11.5" Foreground="{StaticResource MutedBrush}"
                                                                        TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
                                                                        MaxHeight="34"/>
-                                                            <ItemsControl Grid.Row="2" ItemsSource="{Binding CardTags}">
+                                                            <WrapPanel Grid.Row="2" Margin="0,1,0,3" VerticalAlignment="Center">
+                                                                <StackPanel Orientation="Horizontal" Margin="0,0,12,3">
+                                                                    <TextBlock Text="↓" FontSize="12" Foreground="{StaticResource SunBrush}" Margin="0,0,4,0"/>
+                                                                    <TextBlock Text="{Binding DownloadsText}" FontSize="10"
+                                                                               Foreground="{StaticResource MutedBrush}"/>
+                                                                </StackPanel>
+                                                                <StackPanel Orientation="Horizontal" Margin="0,0,12,3">
+                                                                    <TextBlock Text="♡" FontSize="12" Foreground="{StaticResource SunBrush}" Margin="0,0,4,0"/>
+                                                                    <TextBlock Text="{Binding FollowsText}" FontSize="10"
+                                                                               Foreground="{StaticResource MutedBrush}"/>
+                                                                </StackPanel>
+                                                                <StackPanel Orientation="Horizontal" Margin="0,0,0,3">
+                                                                    <TextBlock Text="◷" FontSize="12" Foreground="{StaticResource SunBrush}" Margin="0,0,4,0"/>
+                                                                    <TextBlock Text="{Binding UpdatedText}" FontSize="10"
+                                                                               Foreground="{StaticResource MutedBrush}"/>
+                                                                </StackPanel>
+                                                            </WrapPanel>
+                                                            <ItemsControl Grid.Row="3" ItemsSource="{Binding CardTags}">
                                                                 <ItemsControl.ItemsPanel>
                                                                     <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
                                                                 </ItemsControl.ItemsPanel>
@@ -759,34 +777,17 @@
                                                                     </DataTemplate>
                                                                 </ItemsControl.ItemTemplate>
                                                             </ItemsControl>
-                                                            <TextBlock Grid.Row="3" Text="{Binding Warning, StringFormat='⚠ {0}'}"
+                                                            <TextBlock Grid.Row="4" Text="{Binding Warning, StringFormat='⚠ {0}'}"
                                                                        Margin="0,2,0,0" FontSize="9.5" TextWrapping="Wrap"
                                                                        Foreground="#FFFFB36B"
                                                                        Visibility="{Binding HasWarning, Converter={StaticResource BoolToVis}}"/>
                                                         </Grid>
 
-                                                        <!-- Thống kê và nút chi tiết -->
-                                                        <StackPanel Grid.Column="2" Width="145" HorizontalAlignment="Right"
+                                                        <!-- Nút mở popup chi tiết; thống kê được xếp theo dòng giống Modrinth -->
+                                                        <StackPanel Grid.Column="2" HorizontalAlignment="Right"
                                                                     VerticalAlignment="Center">
-                                                            <WrapPanel HorizontalAlignment="Right">
-                                                                <StackPanel Orientation="Horizontal" Margin="0,0,9,5">
-                                                                    <TextBlock Text="↓" FontSize="12" Foreground="{StaticResource SunBrush}" Margin="0,0,3,0"/>
-                                                                    <TextBlock Text="{Binding DownloadsText}" FontSize="9.5"
-                                                                               Foreground="{StaticResource MutedBrush}"/>
-                                                                </StackPanel>
-                                                                <StackPanel Orientation="Horizontal" Margin="0,0,0,5">
-                                                                    <TextBlock Text="♡" FontSize="12" Foreground="{StaticResource SunBrush}" Margin="0,0,3,0"/>
-                                                                    <TextBlock Text="{Binding FollowsText}" FontSize="9.5"
-                                                                               Foreground="{StaticResource MutedBrush}"/>
-                                                                </StackPanel>
-                                                            </WrapPanel>
-                                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,0,8">
-                                                                <TextBlock Text="◷" FontSize="12" Foreground="{StaticResource SunBrush}" Margin="0,0,4,0"/>
-                                                                <TextBlock Text="{Binding UpdatedText}" FontSize="9.5"
-                                                                           Foreground="{StaticResource MutedBrush}"/>
-                                                            </StackPanel>
                                                             <Button Content="Chi tiết" HorizontalAlignment="Right"
-                                                                    MinWidth="92" Style="{StaticResource PillButton}"
+                                                                    MinWidth="88" Style="{StaticResource PillButton}"
                                                                     Padding="12,6" FontSize="11.5"
                                                                     Command="{Binding DataContext.ShowModDetailCommand, RelativeSource={RelativeSource AncestorType={x:Type ListBox}}}"
                                                                     CommandParameter="{Binding}"/>

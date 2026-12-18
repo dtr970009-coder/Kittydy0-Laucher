@@ -1759,7 +1759,7 @@ public partial class MainViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(InstallModCommand))]
     private ModHit? selectedModHit;
 
-    public string SelectedModActionText => SelectedModHit?.ActionText ?? "Chọn một dòng bên trái";
+    public string SelectedModActionText => SelectedModHit?.ActionText ?? "Chọn một thẻ bên trái";
 
     [ObservableProperty] private string modSource = "Modrinth";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(NeedsCurseForgeKey))] private bool hasCurseForgeKey;

@@ -340,6 +340,8 @@ public class ModBrowser
 
     private const string ModrinthApi = "https://api.modrinth.com/v2";
     private const string CurseApi = "https://api.curseforge.com/v1";
+    private const string CurseProxyApi = "https://kittydy0.online/api/curseforge";
+    private const string CurseProxyStatusUrl = "https://kittydy0.online/api/curseforge/status";
     private const int CurseGameId = 432;   // Minecraft
     private const int MaxDepth = 4;        // độ sâu tối đa khi cài mod phụ thuộc
 
@@ -426,10 +428,20 @@ public class ModBrowser
 
     private async Task<JsonDocument> GetJsonAsync(string url, bool curse, CancellationToken ct)
     {
+        var requestUrl = url;
+        if (curse && string.IsNullOrWhiteSpace(_curseKey))
+        {
+            // No client-side credential: route CurseForge requests through KittyDy0's server proxy.
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var upstream) ||
+                !upstream.Host.Equals("api.curseforge.com", StringComparison.OrdinalIgnoreCase))
+                throw new ModException("Địa chỉ CurseForge không hợp lệ.");
+            requestUrl = CurseProxyApi + upstream.PathAndQuery;
+        }
+
         for (var attempt = 0; attempt < 3; attempt++)
         {
-            using var req = new HttpRequestMessage(HttpMethod.Get, url);
-            if (curse) req.Headers.Add("x-api-key", _curseKey);
+            using var req = new HttpRequestMessage(HttpMethod.Get, requestUrl);
+            if (curse && !string.IsNullOrWhiteSpace(_curseKey)) req.Headers.Add("x-api-key", _curseKey);
             req.Headers.Accept.ParseAdd("application/json");
 
             HttpResponseMessage resp;
@@ -443,7 +455,9 @@ public class ModBrowser
             using (resp)
             {
                 if (curse && resp.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)
-                    throw new ModException("API key CurseForge không hợp lệ hoặc đã hết hạn. Kiểm tra key trong Cài đặt.");
+                    throw new ModException(string.IsNullOrWhiteSpace(_curseKey)
+                        ? "API key CurseForge trên máy chủ KittyDy0 không hợp lệ. Hãy báo Owner kiểm tra cấu hình máy chủ."
+                        : "API key CurseForge đã lưu trên máy này không hợp lệ hoặc hết hạn.");
                 if ((int)resp.StatusCode == 429)
                 {
                     if (attempt == 2) throw new ModException("CurseForge đang giới hạn tốc độ. Hãy chờ rồi bấm Thử lại.");
@@ -452,7 +466,11 @@ public class ModBrowser
                     continue;
                 }
                 if (!resp.IsSuccessStatusCode)
+                {
+                    if (curse && resp.StatusCode == System.Net.HttpStatusCode.ServiceUnavailable && string.IsNullOrWhiteSpace(_curseKey))
+                        throw new ModException("Máy chủ KittyDy0 chưa cấu hình CurseForge. Owner cần thêm CURSEFORGE_API_KEY vào Render Environment.");
                     throw new ModException($"Máy chủ trả về lỗi HTTP {(int)resp.StatusCode}.");
+                }
 
                 return JsonDocument.Parse(await resp.Content.ReadAsStringAsync(ct));
             }
@@ -460,15 +478,20 @@ public class ModBrowser
         throw new ModException("CurseForge đang giới hạn tốc độ. Hãy thử lại sau.");
     }
 
-    private void RequireCurseKey()
+    // A blank local key means the protected KittyDy0 server proxy supplies it.
+    private void RequireCurseKey() { }
+
+    public static async Task<bool> IsCurseForgeProxyAvailableAsync(CancellationToken ct)
     {
-        if (_curseKey.Length == 0)
-            throw new ModException("Chưa có API key CurseForge. Nhập key trong Cài đặt.");
+        using var response = await Http.GetAsync(CurseProxyStatusUrl, ct);
+        if (!response.IsSuccessStatusCode) return false;
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+        return doc.RootElement.TryGetProperty("enabled", out var enabled) &&
+               enabled.ValueKind == JsonValueKind.True;
     }
 
     public async Task<bool> ValidateCurseForgeKeyAsync(CancellationToken ct)
     {
-        if (_curseKey.Length == 0) throw new ModException("Hãy nhập API key CurseForge trước.");
         using var doc = await GetJsonAsync($"{CurseApi}/mods/search?gameId={CurseGameId}&pageSize=1&index=0", true, ct);
         return doc.RootElement.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Array;
     }

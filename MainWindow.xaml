@@ -891,6 +891,9 @@
                                                         <TextBlock Text="Đang tải danh sách phiên bản..."
                                                                    FontSize="11" Foreground="{StaticResource MutedBrush}"
                                                                    Visibility="{Binding IsModVersionsLoading, Converter={StaticResource BoolToVis}}"/>
+                                                        <TextBlock Text="{Binding ModVersionsError}" Margin="0,0,0,7"
+                                                                   FontSize="10.5" TextWrapping="Wrap"
+                                                                   Foreground="#FFFFB36B"/>
 
                                                         <Grid Margin="0,0,0,4">
                                                             <Grid.ColumnDefinitions>

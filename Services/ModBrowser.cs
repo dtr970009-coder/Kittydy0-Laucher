@@ -94,32 +94,15 @@ public sealed class ModHit : ObservableObject
             var loaderSource = Builds != null
                 ? Builds.Select(b => b.Loader).Where(l => !string.IsNullOrWhiteSpace(l))
                 : Loaders;
-            var loaderTags = loaderSource.Distinct(StringComparer.OrdinalIgnoreCase)
-                .Select(LoaderInstaller.Label);
-            var categoryTags = Categories
-                .Where(c => !string.IsNullOrWhiteSpace(c) && !KnownLoaders.Contains(c.ToLowerInvariant()))
-                .Select(FormatCategory);
-            return categoryTags.Concat(loaderTags)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .Take(4)
-                .ToList();
-        }
-    }
-
-    public string MoreCardTagsText
-    {
-        get
-        {
-            var loaderSource = Builds != null
-                ? Builds.Select(b => b.Loader).Where(l => !string.IsNullOrWhiteSpace(l))
-                : Loaders;
             var all = Categories
                 .Where(c => !string.IsNullOrWhiteSpace(c) && !KnownLoaders.Contains(c.ToLowerInvariant()))
                 .Select(FormatCategory)
                 .Concat(loaderSource.Distinct(StringComparer.OrdinalIgnoreCase).Select(LoaderInstaller.Label))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
-                .Count();
-            return all > 4 ? $"+{all - 4}" : "";
+                .ToList();
+            var visible = all.Take(4).ToList();
+            if (all.Count > 4) visible.Add($"+{all.Count - 4}");
+            return visible;
         }
     }
 

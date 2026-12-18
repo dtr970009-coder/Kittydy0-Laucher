@@ -1828,6 +1828,7 @@ public partial class MainViewModel : ObservableObject
     private ModVersionInfo? selectedModVersion;
 
     [ObservableProperty] private bool isModVersionsLoading;
+    [ObservableProperty] private string modVersionsError = "";
     public bool HasModVersions => ModVersions.Count > 0;
 
     /// <summary>Phiên bản Minecraft người dùng nhập để lọc; null nếu bỏ trống hoặc sai định dạng.</summary>
@@ -2096,8 +2097,10 @@ public partial class MainViewModel : ObservableObject
     {
         if (hit == null) return;
 
+        SelectedModHit = hit;
         ModDetailHit = hit;
         ModDetail = null;
+        ModVersionsError = "";
         IsModDetailOpen = true;
         IsModDetailLoading = true;
         try
@@ -2130,6 +2133,7 @@ public partial class MainViewModel : ObservableObject
     {
         ModVersions.Clear();
         SelectedModVersion = null;
+        ModVersionsError = "";
         OnPropertyChanged(nameof(HasModVersions));
         IsModVersionsLoading = true;
         try
@@ -2154,7 +2158,8 @@ public partial class MainViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            AppendLog("Không tải được danh sách phiên bản: " + ex.Message);
+            ModVersionsError = "Không tải được danh sách phiên bản: " + ex.Message;
+            AppendLog(ModVersionsError);
         }
         finally
         {
@@ -2193,7 +2198,8 @@ public partial class MainViewModel : ObservableObject
     }
 
     private bool CanInstallSelectedVersion() => !IsBusy && !IsGameRunning && ModDetailHit != null &&
-        SelectedModVersion != null && SelectedInstance?.IsSunrise != true;
+        SelectedModVersion != null &&
+        (ModDetailHit.Kind == ModKind.Modpack || SelectedInstance?.IsSunrise != true);
 
     /// <summary>Cài đúng phiên bản người dùng đã chọn trong cửa sổ chi tiết (ví dụ bản cho Minecraft 1.12.2).</summary>
     [RelayCommand(CanExecute = nameof(CanInstallSelectedVersion))]

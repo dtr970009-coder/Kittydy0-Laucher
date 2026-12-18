@@ -717,8 +717,30 @@
                                         </Style>
                                     </DataGrid.RowStyle>
                                     <DataGrid.Columns>
-                                        <DataGridTextColumn Header="Tên mod / gói" Binding="{Binding Title}"
-                                                            Width="2.2*"/>
+                                        <DataGridTemplateColumn Header="Tên mod / gói" Width="2.2*">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                        <Grid Width="32" Height="32" Margin="0,0,10,0">
+                                                            <Border CornerRadius="8" Background="{Binding PlaceholderBrush}"
+                                                                    Visibility="{Binding ShowPlaceholder, Converter={StaticResource BoolToVis}}">
+                                                                <TextBlock Text="{Binding Initial}" FontSize="14" FontWeight="ExtraBold"
+                                                                           Foreground="#E6FFFFFF" HorizontalAlignment="Center"
+                                                                           VerticalAlignment="Center"/>
+                                                            </Border>
+                                                            <Border CornerRadius="8"
+                                                                    Visibility="{Binding HasIcon, Converter={StaticResource BoolToVis}}">
+                                                                <Border.Background>
+                                                                    <ImageBrush ImageSource="{Binding Icon}" Stretch="UniformToFill"/>
+                                                                </Border.Background>
+                                                            </Border>
+                                                        </Grid>
+                                                        <TextBlock Text="{Binding Title}" VerticalAlignment="Center"
+                                                                   FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
                                         <DataGridTextColumn Header="Tác giả" Binding="{Binding AuthorLabel}"
                                                             Width="1.15*"/>
                                         <DataGridTextColumn Header="Phiên bản hỗ trợ" Binding="{Binding SupportedVersions}"
@@ -812,12 +834,16 @@
                                             Background="#22FFB703"
                                             Visibility="{Binding NeedsCurseForgeKey, Converter={StaticResource BoolToVis}}">
                                         <StackPanel>
-                                            <TextBlock Text="Chưa có API key CurseForge. Nhập key trong Cài đặt."
+                                            <TextBlock Text="CurseForge chưa kết nối tự động."
                                                        FontSize="12" TextWrapping="Wrap"
                                                        Foreground="{StaticResource SunBrush}"/>
-                                            <Button Content="Mở Cài đặt" Margin="0,8,0,0"
+                                            <TextBlock Text="{Binding CurseForgeKeyStatus}" Margin="0,4,0,0"
+                                                       FontSize="11.5" TextWrapping="Wrap"
+                                                       Foreground="{StaticResource MutedBrush}"/>
+                                            <Button Content="Kiểm tra lại" Margin="0,8,0,0"
                                                     HorizontalAlignment="Left" Style="{StaticResource PillButton}"
-                                                    Padding="12,5" FontSize="12" Click="CurseForgeSettings_Click"/>
+                                                    Padding="12,5" FontSize="12"
+                                                    Command="{Binding RefreshCurseForgeProxyCommand}"/>
                                         </StackPanel>
                                     </Border>
 
@@ -1151,18 +1177,13 @@
                                         <TextBlock Text="CurseForge" FontFamily="{StaticResource HeadFont}" FontWeight="ExtraBold" FontSize="17"/>
                                         <TextBlock Margin="0,8,0,10" FontSize="12" TextWrapping="Wrap"
                                                    Foreground="{StaticResource MutedBrush}"
-                                                   Text="Nhập API key để tìm kiếm và tải nội dung CurseForge. Key được mã hóa bằng DPAPI theo tài khoản Windows hiện tại."/>
-                                        <PasswordBox x:Name="CurseForgeKeyBox" Height="38" Padding="10,7"
-                                                     Background="#22101010" Foreground="{StaticResource TextBrush}"
-                                                     BorderBrush="#44FFFFFF" BorderThickness="1"
-                                                     ToolTip="API key CurseForge"/>
-                                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                                            <Button Content="Lưu và kiểm tra" Style="{StaticResource PillButton}"
-                                                    Padding="18,8" FontSize="13" Click="CurseForgeKeyTest_Click"/>
-                                            <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" FontSize="12"
-                                                       TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"
-                                                       Text="{Binding CurseForgeKeyStatus}"/>
-                                        </StackPanel>
+                                                   Text="Launcher tự kết nối CurseForge thông qua máy chủ KittyDy0. API key được giữ ở máy chủ, không tải xuống hoặc nhúng vào file EXE."/>
+                                        <TextBlock FontSize="12" TextWrapping="Wrap"
+                                                   Foreground="{StaticResource SunBrush}"
+                                                   Text="{Binding CurseForgeKeyStatus}"/>
+                                        <c:LiquidGlassButton Margin="0,10,0,0" HorizontalAlignment="Left"
+                                                             Content="Kiểm tra kết nối" Padding="18,8" FontSize="13"
+                                                             Command="{Binding RefreshCurseForgeProxyCommand}"/>
                                     </StackPanel>
                                 </c:LiquidGlassCard>
 

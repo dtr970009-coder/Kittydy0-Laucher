@@ -553,7 +553,9 @@ public partial class MainViewModel : ObservableObject
         catch (Exception ex) { AppendLog("Không khởi tạo được đăng nhập Microsoft: " + ex.Message); }
         GlobalJavaLabel = Instance.JavaSourceLabels[(int)_config.JavaSource];
         HasCurseForgeKey = !string.IsNullOrWhiteSpace(ApiKeys.Resolve(_config));
-        if (HasCurseForgeKey) ModSources.Add("CurseForge");
+        // Luôn hiển thị CurseForge; trạng thái proxy chỉ quyết định khả năng tìm/tải,
+        // không được tự ẩn nguồn khỏi danh sách khi API tạm lỗi hoặc chưa cấu hình.
+        if (!ModSources.Contains("CurseForge")) ModSources.Add("CurseForge");
         CurseForgeKeyStatus = HasCurseForgeKey
             ? "Đang dùng cấu hình CurseForge đã lưu trên máy này."
             : "Đang kiểm tra kết nối CurseForge qua máy chủ KittyDy0...";
@@ -1925,16 +1927,14 @@ public partial class MainViewModel : ObservableObject
             }
             else
             {
-                ModSources.Remove("CurseForge");
-                if (ModSource == "CurseForge") ModSource = "Modrinth";
+                // Giữ nguồn hiển thị để người dùng biết CurseForge đang tạm không khả dụng.
                 CurseForgeKeyStatus = "Máy chủ KittyDy0 chưa cấu hình CurseForge hoặc chưa kết nối được.";
             }
         }
         catch (Exception ex)
         {
             HasCurseForgeKey = false;
-            ModSources.Remove("CurseForge");
-            if (ModSource == "CurseForge") ModSource = "Modrinth";
+            // Không xóa lựa chọn CurseForge khi kiểm tra mạng thất bại.
             CurseForgeKeyStatus = "Không kiểm tra được máy chủ KittyDy0: " + ex.Message;
         }
     }
@@ -1944,12 +1944,7 @@ public partial class MainViewModel : ObservableObject
         ApiKeys.SetUserKey(_config, key);
         _config.Save();
         HasCurseForgeKey = !string.IsNullOrWhiteSpace(ApiKeys.Resolve(_config));
-        if (HasCurseForgeKey && !ModSources.Contains("CurseForge")) ModSources.Add("CurseForge");
-        if (!HasCurseForgeKey)
-        {
-            ModSources.Remove("CurseForge");
-            if (ModSource == "CurseForge") ModSource = "Modrinth";
-        }
+        if (!ModSources.Contains("CurseForge")) ModSources.Add("CurseForge");
         if (!HasCurseForgeKey)
         {
             CurseForgeKeyStatus = "Chưa nhập API key CurseForge.";

@@ -428,9 +428,25 @@
                                     <Button Content="Xóa" Style="{StaticResource PillButton}" Padding="8,8" FontSize="13"
                                             Command="{Binding DeleteInstanceCommand}"/>
                                 </UniformGrid>
-                                <Button DockPanel.Dock="Top" Content="Nhập modpack (.mrpack / .zip)"
-                                        Style="{StaticResource PillButton}" Padding="8,8" FontSize="13"
-                                        Margin="0,0,0,12" Command="{Binding ImportModpackCommand}"/>
+                                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                                    <Button Content="Nhập modpack (.mrpack / .zip)"
+                                            Style="{StaticResource PillButton}" Padding="8,8" FontSize="13"
+                                            Margin="0,0,0,6" Command="{Binding ImportModpackCommand}"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Button Content="Xuất .mrpack" Style="{StaticResource PillButton}"
+                                                Padding="7,7" FontSize="12" Margin="0,0,4,0"
+                                                ToolTip="Đóng gói instance đang chọn theo định dạng Modrinth."
+                                                Command="{Binding ExportModpackCommand}" CommandParameter="mrpack"/>
+                                        <Button Grid.Column="1" Content="Xuất .zip" Style="{StaticResource PillButton}"
+                                                Padding="7,7" FontSize="12" Margin="4,0,0,0"
+                                                ToolTip="Đóng gói instance đang chọn theo định dạng CurseForge."
+                                                Command="{Binding ExportModpackCommand}" CommandParameter="zip"/>
+                                    </Grid>
+                                </StackPanel>
                                 <ListBox Style="{StaticResource PlainList}" ItemsSource="{Binding Instances}"
                                          SelectedItem="{Binding SelectedInstance, Mode=TwoWay}">
                                     <ListBox.ItemTemplate>

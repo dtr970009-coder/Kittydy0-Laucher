@@ -430,6 +430,7 @@ public partial class MainViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(InstallModCommand))]
     [NotifyCanExecuteChangedFor(nameof(InstallLoaderCommand))]
     [NotifyCanExecuteChangedFor(nameof(InstallSunriseBuildCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ExportModpackCommand))]
     private Instance? selectedInstance;
 
     [ObservableProperty]
@@ -441,6 +442,7 @@ public partial class MainViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(InstallModCommand))]
     [NotifyCanExecuteChangedFor(nameof(InstallSelectedModVersionCommand))]
     [NotifyCanExecuteChangedFor(nameof(InstallSunriseBuildCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ExportModpackCommand))]
     private bool isBusy;
 
     [ObservableProperty]
@@ -452,6 +454,7 @@ public partial class MainViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(InstallModCommand))]
     [NotifyCanExecuteChangedFor(nameof(InstallSelectedModVersionCommand))]
     [NotifyCanExecuteChangedFor(nameof(InstallSunriseBuildCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ExportModpackCommand))]
     private bool isGameRunning;
 
     [ObservableProperty] private double progress;
@@ -2746,6 +2749,81 @@ public partial class MainViewModel : ObservableObject
     private static IEnumerable<Exception> EnumerateChain(Exception ex)
     {
         for (var e = ex; e != null; e = e.InnerException) yield return e;
+    }
+
+    // ---------- Xuất modpack (.mrpack Modrinth / .zip CurseForge) ----------
+
+    private bool CanExportModpack() => SelectedInstance is { IsJava: true } && !IsBusy && !IsGameRunning;
+
+    [RelayCommand(CanExecute = nameof(CanExportModpack))]
+    private async Task ExportModpackAsync(string? format)
+    {
+        var inst = SelectedInstance;
+        if (inst == null || !inst.IsJava)
+        {
+            StatusText = "Hãy chọn một instance Minecraft Java để xuất modpack.";
+            return;
+        }
+
+        var isMrpack = string.Equals(format, "mrpack", StringComparison.OrdinalIgnoreCase);
+        if (!isMrpack && !string.Equals(format, "zip", StringComparison.OrdinalIgnoreCase)) return;
+
+        var extension = isMrpack ? ".mrpack" : ".zip";
+        var invalid = Path.GetInvalidFileNameChars().ToHashSet();
+        var safeName = new string(inst.Name.Select(c => invalid.Contains(c) ? '_' : c).ToArray()).Trim();
+        if (safeName.Length == 0) safeName = "KittyDy0-Modpack";
+
+        var dlg = new SaveFileDialog
+        {
+            Title = isMrpack ? "Xuất modpack Modrinth (.mrpack)" : "Xuất modpack CurseForge (.zip)",
+            Filter = isMrpack ? "Modrinth Modpack (*.mrpack)|*.mrpack" : "CurseForge Modpack (*.zip)|*.zip",
+            DefaultExt = extension,
+            AddExtension = true,
+            OverwritePrompt = true,
+            FileName = safeName + extension
+        };
+        if (dlg.ShowDialog() != true) return;
+
+        var outputPath = Path.GetExtension(dlg.FileName).Equals(extension, StringComparison.OrdinalIgnoreCase)
+            ? dlg.FileName
+            : Path.ChangeExtension(dlg.FileName, extension);
+
+        IsBusy = true;
+        Progress = 0;
+        try
+        {
+            AppendLog($"=== Xuất {(isMrpack ? "Modrinth .mrpack" : "CurseForge .zip")} từ instance \"{inst.Name}\" ===");
+            var result = await Task.Run(() =>
+                ModpackExporter.Export(inst, outputPath, isMrpack, Report, CancellationToken.None));
+
+            Progress = 100;
+            var sizeMb = result.TotalBytes / 1024d / 1024d;
+            StatusText = $"Đã xuất {Path.GetFileName(outputPath)} · {result.FileCount:N0} tệp.";
+            AppendLog($"Đã xuất modpack: {outputPath} ({result.FileCount:N0} tệp, {sizeMb:0.##} MB dữ liệu).");
+
+            MessageBox.Show(
+                $"Đã xuất modpack thành công!\n\n" +
+                $"Tệp: {outputPath}\n" +
+                $"Định dạng: {(isMrpack ? "Modrinth (.mrpack)" : "CurseForge (.zip)")}\n" +
+                $"Số tệp được đóng gói: {result.FileCount:N0}\n" +
+                $"Dung lượng dữ liệu: {sizeMb:0.##} MB\n\n" +
+                "Gói có chứa bản sao các file mod trong thư mục overrides/mods. Chỉ chia sẻ các file này khi giấy phép hoặc tác giả cho phép phân phối.",
+                "Xuất modpack", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText = "Đã hủy xuất modpack.";
+        }
+        catch (Exception ex)
+        {
+            AppendLog("LỖI xuất modpack: " + ex);
+            StatusText = "Không xuất được modpack: " + ex.Message;
+            MessageBox.Show(StatusText, "Xuất modpack", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
     // ---------- Nhập modpack (.mrpack / .zip) ----------

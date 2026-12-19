@@ -256,6 +256,13 @@
                         </Border>
                         <TextBlock Text="KittyDy0 Launcher" Margin="10,0,0,0" VerticalAlignment="Center"
                                    FontFamily="{StaticResource HeadFont}" FontWeight="ExtraBold" FontSize="17"/>
+                        <Border Width="30" Height="30" Margin="9,0,0,0" CornerRadius="8"
+                                BorderBrush="#99FFE57F" BorderThickness="1" Padding="1"
+                                Visibility="{Binding HasPlayerHead, Converter={StaticResource BoolToVis}}">
+                            <Border.Background>
+                                <ImageBrush ImageSource="{Binding PlayerHeadImage}" Stretch="UniformToFill"/>
+                            </Border.Background>
+                        </Border>
                     </StackPanel>
 
                     <!-- Menu dạng pill với thanh vàng trượt -->
@@ -711,12 +718,8 @@
                                                                            Foreground="#E6FFFFFF" HorizontalAlignment="Center"
                                                                            VerticalAlignment="Center"/>
                                                             </Border>
-                                                            <Border CornerRadius="12"
-                                                                    Visibility="{Binding HasIcon, Converter={StaticResource BoolToVis}}">
-                                                                <Border.Background>
-                                                                    <ImageBrush ImageSource="{Binding Icon}" Stretch="UniformToFill"/>
-                                                                </Border.Background>
-                                                            </Border>
+                                                            <c:AnimatedGifImage Width="64" Height="64" SourceUrl="{Binding IconUrl}"
+                                                                         Stretch="UniformToFill"/>
                                                         </Grid>
 
                                                         <!-- Tên, tác giả, mô tả, tag -->
@@ -835,12 +838,9 @@
                                                                                FontWeight="ExtraBold" Foreground="#E6FFFFFF"
                                                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                                 </Border>
-                                                                <Border CornerRadius="13"
-                                                                        Visibility="{Binding ModDetailHit.HasIcon, Converter={StaticResource BoolToVis}}">
-                                                                    <Border.Background>
-                                                                        <ImageBrush ImageSource="{Binding ModDetailHit.Icon}" Stretch="UniformToFill"/>
-                                                                    </Border.Background>
-                                                                </Border>
+                                                                <c:AnimatedGifImage Width="68" Height="68"
+                                                                             SourceUrl="{Binding ModDetailHit.IconUrl}"
+                                                                             Stretch="UniformToFill"/>
                                                             </Grid>
                                                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="12,0,0,0">
                                                                 <TextBlock Text="{Binding ModDetailHit.Title}" FontSize="17"

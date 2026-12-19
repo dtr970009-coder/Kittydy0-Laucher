@@ -1034,103 +1034,124 @@
                         <!-- Tìm kiếm và chọn instance cài đặt; không còn thẻ chi tiết -->
                         <ContentControl Grid.Row="0" Grid.Column="1"
                                         Style="{StaticResource GlassCard}" Padding="12,10" ClipToBounds="True">
-                            <StackPanel>
-                                    <TextBlock Text="Tìm kiếm &amp; cài đặt" FontFamily="{StaticResource HeadFont}"
-                                               FontWeight="ExtraBold" FontSize="21"/>
-                                    <TextBlock Text="Danh mục" Style="{StaticResource Label}" Margin="0,7,0,4"/>
-                                    <WrapPanel>
-                                        <RadioButton Content="Mods" GroupName="modcat" Style="{StaticResource SegmentRadio}"
-                                                     IsChecked="{Binding IsCatMods, Mode=TwoWay}"/>
-                                        <RadioButton Content="Resource Pack" Margin="6,0,0,0" GroupName="modcat"
-                                                     Style="{StaticResource SegmentRadio}"
-                                                     IsChecked="{Binding IsCatResourcePack, Mode=TwoWay}"/>
-                                        <RadioButton Content="Shader" Margin="6,0,0,0" GroupName="modcat"
-                                                     Style="{StaticResource SegmentRadio}"
-                                                     IsChecked="{Binding IsCatShader, Mode=TwoWay}"/>
-                                        <RadioButton Content="Modpack" Margin="6,0,0,0" GroupName="modcat"
-                                                     Style="{StaticResource SegmentRadio}"
-                                                     IsChecked="{Binding IsCatModpack, Mode=TwoWay}"/>
-                                    </WrapPanel>
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="*"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
 
-                                    <TextBlock Text="Nguồn tải" Style="{StaticResource Label}" Margin="0,7,0,4"/>
-                                    <ComboBox Style="{StaticResource PillComboBox}"
-                                              ItemsSource="{Binding ModSources}"
-                                              SelectedItem="{Binding ModSource, Mode=TwoWay}"/>
+                                <TextBlock Grid.Row="0" Text="Tìm kiếm &amp; cài đặt"
+                                           FontFamily="{StaticResource HeadFont}"
+                                           FontWeight="ExtraBold" FontSize="21"/>
 
-                                    <TextBlock Text="Phiên bản Minecraft (ví dụ 1.21.1)"
-                                               Style="{StaticResource Label}" Margin="0,7,0,4"/>
-                                    <TextBox Style="{StaticResource PillTextBox}" MaxLength="12" Height="38"
-                                             Text="{Binding ModMcVersion, UpdateSourceTrigger=PropertyChanged}">
-                                        <TextBox.InputBindings>
-                                            <KeyBinding Key="Return" Command="{Binding SearchModsCommand}"/>
-                                        </TextBox.InputBindings>
-                                    </TextBox>
+                                <!-- Bộ lọc nằm trong vùng cuộn riêng; nút tải luôn ở chân bảng. -->
+                                <ScrollViewer Grid.Row="1" Margin="0,8,0,0"
+                                              VerticalScrollBarVisibility="Auto"
+                                              HorizontalScrollBarVisibility="Disabled"
+                                              PanningMode="VerticalOnly">
+                                    <StackPanel>
+                                        <TextBlock Text="Danh mục" Style="{StaticResource Label}" Margin="0,7,0,4"/>
+                                        <WrapPanel>
+                                            <RadioButton Content="Mods" GroupName="modcat" Style="{StaticResource SegmentRadio}"
+                                                         IsChecked="{Binding IsCatMods, Mode=TwoWay}"/>
+                                            <RadioButton Content="Resource Pack" Margin="6,0,0,0" GroupName="modcat"
+                                                         Style="{StaticResource SegmentRadio}"
+                                                         IsChecked="{Binding IsCatResourcePack, Mode=TwoWay}"/>
+                                            <RadioButton Content="Shader" Margin="6,0,0,0" GroupName="modcat"
+                                                         Style="{StaticResource SegmentRadio}"
+                                                         IsChecked="{Binding IsCatShader, Mode=TwoWay}"/>
+                                            <RadioButton Content="Modpack" Margin="6,0,0,0" GroupName="modcat"
+                                                         Style="{StaticResource SegmentRadio}"
+                                                         IsChecked="{Binding IsCatModpack, Mode=TwoWay}"/>
+                                        </WrapPanel>
 
-                                    <TextBlock Text="Tìm tên mod / từ khóa" Style="{StaticResource Label}" Margin="0,7,0,4"/>
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <TextBox Style="{StaticResource PillTextBox}"
-                                                 ToolTip="Nhập tên mod, resource pack, shader hoặc modpack"
-                                                 Text="{Binding ModQuery, UpdateSourceTrigger=PropertyChanged}">
+                                        <TextBlock Text="Nguồn tải" Style="{StaticResource Label}" Margin="0,7,0,4"/>
+                                        <ComboBox Style="{StaticResource PillComboBox}"
+                                                  ItemsSource="{Binding ModSources}"
+                                                  SelectedItem="{Binding ModSource, Mode=TwoWay}"/>
+
+                                        <TextBlock Text="Phiên bản Minecraft (ví dụ 1.21.1)"
+                                                   Style="{StaticResource Label}" Margin="0,7,0,4"/>
+                                        <TextBox Style="{StaticResource PillTextBox}" MaxLength="12" Height="38"
+                                                 Text="{Binding ModMcVersion, UpdateSourceTrigger=PropertyChanged}">
                                             <TextBox.InputBindings>
                                                 <KeyBinding Key="Return" Command="{Binding SearchModsCommand}"/>
                                             </TextBox.InputBindings>
                                         </TextBox>
-                                        <Button Grid.Column="1" Content="Tìm" Margin="8,0,0,0"
-                                                Padding="18,9" FontSize="13" Style="{StaticResource PillButton}"
-                                                Command="{Binding SearchModsCommand}"/>
-                                    </Grid>
 
-                                    <StackPanel Visibility="{Binding NeedsInstance, Converter={StaticResource BoolToVis}}">
-                                        <TextBlock Text="Cài vào instance" Style="{StaticResource Label}" Margin="0,7,0,4"/>
-                                        <ComboBox Style="{StaticResource PillComboBox}"
-                                                  ItemsSource="{Binding Instances}" DisplayMemberPath="Name"
-                                                  SelectedItem="{Binding SelectedInstance, Mode=TwoWay}"/>
-                                        <TextBlock Margin="4,8,4,0" FontSize="11.5" TextWrapping="Wrap"
-                                                   Foreground="{StaticResource SunBrush}" Text="{Binding ModTargetText}"/>
-                                        <WrapPanel Margin="0,10,0,0">
-                                            <Button Content="Mở thư mục mods" Style="{StaticResource PillButton}"
-                                                    Padding="11,6" FontSize="11.5"
-                                                    Command="{Binding OpenInstanceSubFolderCommand}" CommandParameter="mods"/>
-                                            <Button Content="resourcepacks" Margin="6,0,0,0" Style="{StaticResource PillButton}"
-                                                    Padding="11,6" FontSize="11.5"
-                                                    Command="{Binding OpenInstanceSubFolderCommand}" CommandParameter="resourcepacks"/>
-                                            <Button Content="shaderpacks" Margin="6,0,0,0" Style="{StaticResource PillButton}"
-                                                    Padding="11,6" FontSize="11.5"
-                                                    Command="{Binding OpenInstanceSubFolderCommand}" CommandParameter="shaderpacks"/>
-                                        </WrapPanel>
-                                    </StackPanel>
+                                        <TextBlock Text="Tìm tên mod / từ khóa" Style="{StaticResource Label}" Margin="0,7,0,4"/>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox Style="{StaticResource PillTextBox}"
+                                                     ToolTip="Nhập tên mod, resource pack, shader hoặc modpack"
+                                                     Text="{Binding ModQuery, UpdateSourceTrigger=PropertyChanged}">
+                                                <TextBox.InputBindings>
+                                                    <KeyBinding Key="Return" Command="{Binding SearchModsCommand}"/>
+                                                </TextBox.InputBindings>
+                                            </TextBox>
+                                            <Button Grid.Column="1" Content="Tìm" Margin="8,0,0,0"
+                                                    Padding="18,9" FontSize="13" Style="{StaticResource PillButton}"
+                                                    Command="{Binding SearchModsCommand}"/>
+                                        </Grid>
 
-                                    <Border Margin="0,14,0,0" Padding="10,8" CornerRadius="10"
-                                            Background="#22FFB703"
-                                            Visibility="{Binding NeedsCurseForgeKey, Converter={StaticResource BoolToVis}}">
-                                        <StackPanel>
-                                            <TextBlock Text="CurseForge chưa kết nối tự động."
-                                                       FontSize="12" TextWrapping="Wrap"
-                                                       Foreground="{StaticResource SunBrush}"/>
-                                            <TextBlock Text="{Binding CurseForgeKeyStatus}" Margin="0,4,0,0"
-                                                       FontSize="11.5" TextWrapping="Wrap"
-                                                       Foreground="{StaticResource MutedBrush}"/>
-                                            <Button Content="Kiểm tra lại" Margin="0,8,0,0"
-                                                    HorizontalAlignment="Left" Style="{StaticResource PillButton}"
-                                                    Padding="12,5" FontSize="12"
-                                                    Command="{Binding RefreshCurseForgeProxyCommand}"/>
+                                        <StackPanel Visibility="{Binding NeedsInstance, Converter={StaticResource BoolToVis}}">
+                                            <TextBlock Text="Cài vào instance" Style="{StaticResource Label}" Margin="0,7,0,4"/>
+                                            <ComboBox Style="{StaticResource PillComboBox}"
+                                                      ItemsSource="{Binding Instances}" DisplayMemberPath="Name"
+                                                      SelectedItem="{Binding SelectedInstance, Mode=TwoWay}"/>
+                                            <TextBlock Margin="4,8,4,0" FontSize="11.5" TextWrapping="Wrap"
+                                                       Foreground="{StaticResource SunBrush}" Text="{Binding ModTargetText}"/>
+                                            <WrapPanel Margin="0,10,0,0">
+                                                <Button Content="Mở thư mục mods" Style="{StaticResource PillButton}"
+                                                        Padding="11,6" FontSize="11.5"
+                                                        Command="{Binding OpenInstanceSubFolderCommand}" CommandParameter="mods"/>
+                                                <Button Content="resourcepacks" Margin="6,0,0,0" Style="{StaticResource PillButton}"
+                                                        Padding="11,6" FontSize="11.5"
+                                                        Command="{Binding OpenInstanceSubFolderCommand}" CommandParameter="resourcepacks"/>
+                                                <Button Content="shaderpacks" Margin="6,0,0,0" Style="{StaticResource PillButton}"
+                                                        Padding="11,6" FontSize="11.5"
+                                                        Command="{Binding OpenInstanceSubFolderCommand}" CommandParameter="shaderpacks"/>
+                                            </WrapPanel>
                                         </StackPanel>
-                                    </Border>
 
-                                    <StackPanel Margin="0,8,0,0">
-                                        <TextBlock Text="Chọn một thẻ bên trái để xem chi tiết hoặc tải vào instance."
+                                        <Border Margin="0,14,0,0" Padding="10,8" CornerRadius="10"
+                                                Background="#22FFB703"
+                                                Visibility="{Binding NeedsCurseForgeKey, Converter={StaticResource BoolToVis}}">
+                                            <StackPanel>
+                                                <TextBlock Text="CurseForge chưa kết nối tự động."
+                                                           FontSize="12" TextWrapping="Wrap"
+                                                           Foreground="{StaticResource SunBrush}"/>
+                                                <TextBlock Text="{Binding CurseForgeKeyStatus}" Margin="0,4,0,0"
+                                                           FontSize="11.5" TextWrapping="Wrap"
+                                                           Foreground="{StaticResource MutedBrush}"/>
+                                                <Button Content="Kiểm tra lại" Margin="0,8,0,0"
+                                                        HorizontalAlignment="Left" Style="{StaticResource PillButton}"
+                                                        Padding="12,5" FontSize="12"
+                                                        Command="{Binding RefreshCurseForgeProxyCommand}"/>
+                                            </StackPanel>
+                                        </Border>
+                                        <TextBlock Margin="0,12,0,8"
+                                                   Text="Chọn một thẻ bên trái để xem chi tiết hoặc tải vào instance."
                                                    FontSize="11.5" TextWrapping="Wrap"
                                                    Foreground="{StaticResource MutedBrush}"/>
-                                        <Button Content="{Binding SelectedModActionText}" Margin="0,10,0,0"
-                                                Style="{StaticResource PrimaryButton}" Padding="16,10"
-                                                Command="{Binding InstallModCommand}"
-                                                CommandParameter="{Binding SelectedModHit}"/>
                                     </StackPanel>
-                            </StackPanel>
+                                </ScrollViewer>
+
+                                <!-- Footer cố định: nút hành động luôn nhìn thấy và dễ bấm. -->
+                                <Border Grid.Row="2" Margin="0,8,0,0" Padding="0,10,0,0"
+                                        BorderBrush="#35FFFFFF" BorderThickness="0,1,0,0">
+                                    <Button Content="{Binding SelectedModActionText}"
+                                            Style="{StaticResource PrimaryButton}"
+                                            HorizontalAlignment="Stretch" MinHeight="48"
+                                            Padding="16,12" FontSize="14" FontWeight="Bold"
+                                            Command="{Binding InstallModCommand}"
+                                            CommandParameter="{Binding SelectedModHit}"/>
+                                </Border>
+                            </Grid>
                         </ContentControl>
 
                         <!-- Trạng thái tải và tiến trình -->

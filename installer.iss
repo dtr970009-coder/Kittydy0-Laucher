@@ -1,23 +1,23 @@
 ; Bộ cài KittyDy0 Launcher - giao diện tối hiện đại, tiếng Việt
 [Setup]
 AppName=KittyDy0 Launcher
-AppVersion=5.2.5
+AppVersion=6.0.0
 AppPublisher=KittyDy0 Network
 AppPublisherURL=https://kittydy0.online/
 AppSupportURL=https://kittydy0.online/
 AppUpdatesURL=https://kittydy0.online/
-AppVerName=KittyDy0 Launcher 5.2.5
-VersionInfoVersion=5.2.5.0
+AppVerName=KittyDy0 Launcher 6.0.0
+VersionInfoVersion=6.0.0.0
 VersionInfoCompany=KittyDy0 Network
 VersionInfoDescription=Trinh cai dat KittyDy0 Launcher
 VersionInfoProductName=KittyDy0 Launcher
-VersionInfoProductVersion=5.2.5
+VersionInfoProductVersion=6.0.0
 VersionInfoCopyright=Copyright (C) KittyDy0 Network
 DefaultDirName={autopf}\KittyDy0 Launcher
 DefaultGroupName=KittyDy0 Launcher
 UninstallDisplayName=KittyDy0 Launcher
 OutputDir=Output
-OutputBaseFilename=KittyDy0Launcher-Setup-5.2.5
+OutputBaseFilename=KittyDy0Launcher-Setup-6.0.0
 Compression=lzma2
 SolidCompression=yes
 ArchitecturesAllowed=x64compatible

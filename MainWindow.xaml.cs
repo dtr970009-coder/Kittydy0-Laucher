@@ -5,12 +5,16 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Threading;
 
 namespace KittyDy0Launcher;
 
 public partial class MainWindow : LiquidGlassWindow
 {
     private readonly MainViewModel _vm = new();
+    private ScrollViewer? _modResultsScrollViewer;
+    private DispatcherTimer? _modResultsScrollTimer;
+    private double _modResultsScrollTarget;
 
     public MainWindow()
     {
@@ -101,6 +105,93 @@ public partial class MainWindow : LiquidGlassWindow
     private void ModDetailBackdrop_MouseDown(object sender, MouseButtonEventArgs e)
     {
         if (ReferenceEquals(e.OriginalSource, sender)) _vm.CloseModDetailCommand.Execute(null);
+    }
+
+    /// <summary>Gắn bộ cuộn pixel mượt cho riêng danh sách kết quả tải về.</summary>
+    private void ModResultsList_Loaded(object sender, RoutedEventArgs e)
+    {
+        _modResultsScrollViewer = FindVisualChild<ScrollViewer>(ModResultsList);
+        if (_modResultsScrollViewer == null) return;
+
+        _modResultsScrollViewer.ScrollChanged -= ModResultsScrollViewer_ScrollChanged;
+        _modResultsScrollViewer.ScrollChanged += ModResultsScrollViewer_ScrollChanged;
+        _modResultsScrollTarget = _modResultsScrollViewer.VerticalOffset;
+
+        if (_modResultsScrollTimer == null)
+        {
+            _modResultsScrollTimer = new DispatcherTimer(DispatcherPriority.Render, Dispatcher)
+            {
+                Interval = TimeSpan.FromMilliseconds(16)
+            };
+            _modResultsScrollTimer.Tick += ModResultsScrollTimer_Tick;
+        }
+    }
+
+    /// <summary>Chặn cuộn mặc định theo từng mục và nội suy offset để danh sách trượt êm.</summary>
+    private void ModResultsList_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        var viewer = _modResultsScrollViewer ?? FindVisualChild<ScrollViewer>(ModResultsList);
+        if (viewer == null || e.Delta == 0) return;
+
+        if (_modResultsScrollTimer == null)
+        {
+            _modResultsScrollTimer = new DispatcherTimer(DispatcherPriority.Render, Dispatcher)
+            {
+                Interval = TimeSpan.FromMilliseconds(16)
+            };
+            _modResultsScrollTimer.Tick += ModResultsScrollTimer_Tick;
+        }
+
+        var start = _modResultsScrollTimer.IsEnabled ? _modResultsScrollTarget : viewer.VerticalOffset;
+        var next = Math.Clamp(start - e.Delta * 0.72, 0, viewer.ScrollableHeight);
+        _modResultsScrollTarget = next;
+        e.Handled = true;
+
+        if (!_modResultsScrollTimer.IsEnabled && Math.Abs(next - viewer.VerticalOffset) > 0.5)
+            _modResultsScrollTimer.Start();
+    }
+
+    private void ModResultsScrollTimer_Tick(object? sender, EventArgs e)
+    {
+        var viewer = _modResultsScrollViewer;
+        if (viewer == null || !viewer.IsLoaded)
+        {
+            _modResultsScrollTimer?.Stop();
+            return;
+        }
+
+        var difference = _modResultsScrollTarget - viewer.VerticalOffset;
+        if (Math.Abs(difference) < 0.65)
+        {
+            viewer.ScrollToVerticalOffset(_modResultsScrollTarget);
+            _modResultsScrollTimer?.Stop();
+            return;
+        }
+
+        // Ease-out: tăng giảm tốc theo khoảng cách còn lại, tránh nhảy nguyên từng card.
+        viewer.ScrollToVerticalOffset(viewer.VerticalOffset + difference * 0.24);
+    }
+
+    private void ModResultsScrollViewer_ScrollChanged(object sender, ScrollChangedEventArgs e)
+    {
+        if (_modResultsScrollTimer == null || !_modResultsScrollTimer.IsEnabled)
+            _modResultsScrollTarget = e.VerticalOffset;
+        else
+            _modResultsScrollTarget = Math.Clamp(
+                _modResultsScrollTarget, 0, Math.Max(0, e.ExtentHeight - e.ViewportHeight));
+    }
+
+    private static T? FindVisualChild<T>(DependencyObject parent) where T : DependencyObject
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if (child is T match) return match;
+            var nested = FindVisualChild<T>(child);
+            if (nested != null) return nested;
+        }
+
+        return null;
     }
 
     private void DefaultApps_Click(object sender, RoutedEventArgs e)

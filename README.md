@@ -85,10 +85,11 @@ Tab Instance -> "Nhap modpack (.mrpack / .zip)". Launcher nhan dien loai file th
 - Ban pixel shader thu nghiem (khong dung trong ung dung) nam o tools/shader_experimental.
 
 ## Tab "Tai ve" (truoc la Mods)
-- Chon 3 muc: Mods, Resource Pack, Modpack; nguon Modrinth hoac CurseForge; tim kiem; phan trang (20 muc/trang, nut Truoc/Sau).
+- Chon 4 muc: Mods, Resource Pack, Shader, Modpack; nguon Modrinth hoac CurseForge; tim kiem; phan trang (20 muc/trang, nut Truoc/Sau).
 - Moi the co nut "Tai ve" (Modpack: "Tai & nhap") va nut "Chi tiet": phien ban moi nhat/phu hop voi instance, ngay cap nhat,
-  tep tai, ho tro Minecraft, loader, luot tai, giay phep, the loai, thong tin cap nhat (changelog), nut mo trang web.
-- Mods cai vao mods/ (kem mod phu thuoc bat buoc); Resource Pack cai vao resourcepacks/; Modpack duoc tai ve roi nhap thanh instance moi.
+  tep tai, ho tro Minecraft, loader (neu ap dung), luot tai, giay phep, the loai, thong tin cap nhat (changelog), nut mo trang web.
+- Mods cai vao mods/ (kem mod phu thuoc bat buoc); Resource Pack cai vao resourcepacks/; Shader cai vao shaderpacks/;
+  Modpack duoc tai ve roi nhap thanh instance moi. De bat shader, instance can Iris/Oculus hoac OptiFine tuong thich.
 - Anh dai dien tai nen, loi hoac thieu anh thi hien o chu cai dau tren nen mau (khong con muc co anh muc khong).
 
 ## Don gian hoa vien kinh (ban sua theo phan hoi)

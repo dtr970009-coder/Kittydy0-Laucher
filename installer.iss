@@ -1,11 +1,21 @@
-; Script Inno Setup cho KittyDy0 Launcher
+; Bộ cài KittyDy0 Launcher - giao diện tối hiện đại, tiếng Việt
 [Setup]
 AppName=KittyDy0 Launcher
 AppVersion=5.2.5
 AppPublisher=KittyDy0 Network
+AppPublisherURL=https://kittydy0.online/
+AppSupportURL=https://kittydy0.online/
+AppUpdatesURL=https://kittydy0.online/
 AppVerName=KittyDy0 Launcher 5.2.5
+VersionInfoVersion=5.2.5.0
+VersionInfoCompany=KittyDy0 Network
+VersionInfoDescription=Trinh cai dat KittyDy0 Launcher
+VersionInfoProductName=KittyDy0 Launcher
+VersionInfoProductVersion=5.2.5
+VersionInfoCopyright=Copyright (C) KittyDy0 Network
 DefaultDirName={autopf}\KittyDy0 Launcher
 DefaultGroupName=KittyDy0 Launcher
+UninstallDisplayName=KittyDy0 Launcher
 OutputDir=Output
 OutputBaseFilename=KittyDy0Launcher-Setup-5.2.5
 Compression=lzma2
@@ -14,15 +24,27 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
-WizardStyle=modern
+WizardStyle=modern dark windows11 hidebevels
+WizardBackColor=#21171B
 SetupIconFile=Assets\icon.ico
 UninstallDisplayIcon={app}\icon.ico
+DisableProgramGroupPage=yes
+SetupLogging=yes
+UninstallLogging=yes
+CloseApplications=yes
+RestartApplications=no
 
 [Languages]
-Name: "english"; MessagesFile: "compiler:Default.isl"
+Name: "vietnamese"; MessagesFile: "compiler:Languages\Vietnamese.isl"
+
+[Messages]
+WelcomeLabel1=Chào mừng bạn đến với [name]
+WelcomeLabel2=Bộ cài sẽ cài đặt [name/ver] trên máy tính của bạn.%n%nBạn có thể chọn thư mục cài đặt và tạo lối tắt trên màn hình.
+FinishedHeadingLabel=Đã cài đặt xong [name]
+FinishedLabel=[name] đã được cài đặt thành công.%n%nChọn Hoàn tất để mở KittyDy0 Launcher.
 
 [Tasks]
-Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts:"
+Name: "desktopicon"; Description: "Tạo biểu tượng trên màn hình nền"; GroupDescription: "Lối tắt:"
 
 [Files]
 Source: "publish\KittyDy0Launcher.exe"; DestDir: "{app}"; Flags: ignoreversion
@@ -34,4 +56,4 @@ Name: "{group}\KittyDy0 Launcher"; Filename: "{app}\KittyDy0Launcher.exe"; IconF
 Name: "{autodesktop}\KittyDy0 Launcher"; Filename: "{app}\KittyDy0Launcher.exe"; IconFilename: "{app}\icon.ico"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\KittyDy0Launcher.exe"; Description: "Open KittyDy0 Launcher"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\KittyDy0Launcher.exe"; Description: "Mở KittyDy0 Launcher"; Flags: nowait postinstall skipifsilent

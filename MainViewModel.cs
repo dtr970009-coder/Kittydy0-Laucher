@@ -562,9 +562,7 @@ public partial class MainViewModel : ObservableObject
         catch (Exception ex) { AppendLog("Không khởi tạo được đăng nhập Microsoft: " + ex.Message); }
         GlobalJavaLabel = Instance.JavaSourceLabels[(int)_config.JavaSource];
         HasCurseForgeKey = !string.IsNullOrWhiteSpace(ApiKeys.Resolve(_config));
-        // Luôn hiển thị CurseForge; trạng thái proxy chỉ quyết định khả năng tìm/tải,
-        // không được tự ẩn nguồn khỏi danh sách khi API tạm lỗi hoặc chưa cấu hình.
-        if (!ModSources.Contains("CurseForge")) ModSources.Add("CurseForge");
+        // Nút CurseForge luôn hiển thị; trạng thái proxy chỉ quyết định khả năng tìm/tải.
         CurseForgeKeyStatus = HasCurseForgeKey
             ? "Đang dùng cấu hình CurseForge đã lưu trên máy này."
             : "Đang kiểm tra kết nối CurseForge qua máy chủ KittyDy0...";
@@ -1772,7 +1770,6 @@ public partial class MainViewModel : ObservableObject
             : new ModrinthService(AppendLog);
 
 
-    public ObservableCollection<string> ModSources { get; } = new() { "Modrinth" };
     public ObservableCollection<ModHit> ModResults { get; } = new();
 
     [ObservableProperty]
@@ -1783,6 +1780,20 @@ public partial class MainViewModel : ObservableObject
     public string SelectedModActionText => SelectedModHit?.ActionText ?? "Chọn một thẻ bên trái";
 
     [ObservableProperty] private string modSource = "Modrinth";
+
+    // Hai RadioButton nguồn tải dùng chung giá trị ModSource.
+    public bool IsModrinthSource
+    {
+        get => ModSource == "Modrinth";
+        set { if (value) ModSource = "Modrinth"; }
+    }
+
+    public bool IsCurseForgeSource
+    {
+        get => ModSource == "CurseForge";
+        set { if (value) ModSource = "CurseForge"; }
+    }
+
     [ObservableProperty, NotifyPropertyChangedFor(nameof(NeedsCurseForgeKey))] private bool hasCurseForgeKey;
     [ObservableProperty] private string curseForgeKeyStatus = "Chưa cấu hình API key CurseForge.";
     public bool NeedsCurseForgeKey => !HasCurseForgeKey;
@@ -1924,6 +1935,8 @@ public partial class MainViewModel : ObservableObject
 
     partial void OnModSourceChanged(string value)
     {
+        OnPropertyChanged(nameof(IsModrinthSource));
+        OnPropertyChanged(nameof(IsCurseForgeSource));
         OnPropertyChanged(nameof(NeedsCurseForgeKey));
         if (_loading) return;
         _ = SearchModsAsync(); // đổi nguồn thì tải lại từ trang 1
@@ -1937,7 +1950,6 @@ public partial class MainViewModel : ObservableObject
         if (!string.IsNullOrWhiteSpace(localKey))
         {
             HasCurseForgeKey = true;
-            if (!ModSources.Contains("CurseForge")) ModSources.Add("CurseForge");
             CurseForgeKeyStatus = "Đang dùng API key đã lưu cục bộ.";
             return;
         }
@@ -1949,8 +1961,7 @@ public partial class MainViewModel : ObservableObject
             HasCurseForgeKey = available;
             if (available)
             {
-                if (!ModSources.Contains("CurseForge")) ModSources.Add("CurseForge");
-                CurseForgeKeyStatus = "Đã kết nối CurseForge qua máy chủ KittyDy0. Không cần nhập API key.";
+                    CurseForgeKeyStatus = "Đã kết nối CurseForge qua máy chủ KittyDy0. Không cần nhập API key.";
                 if (ModSource == "CurseForge") await SearchModsAsync();
             }
             else
@@ -1972,7 +1983,6 @@ public partial class MainViewModel : ObservableObject
         ApiKeys.SetUserKey(_config, key);
         _config.Save();
         HasCurseForgeKey = !string.IsNullOrWhiteSpace(ApiKeys.Resolve(_config));
-        if (!ModSources.Contains("CurseForge")) ModSources.Add("CurseForge");
         if (!HasCurseForgeKey)
         {
             CurseForgeKeyStatus = "Chưa nhập API key CurseForge.";

@@ -111,77 +111,13 @@ jobs:
             throw 'Installer output was not created.'
           }
 
-      # Chỉ ký khi chủ sở hữu cung cấp chứng thư Authenticode hợp lệ trong GitHub Secrets.
-      # Không chỉnh sửa hoặc tắt SmartScreen; ký số giúp xác minh nhà phát hành và xây dựng uy tín.
+      # Optional legitimate Authenticode signing; the script skips cleanly when no certificate is configured.
       - name: Sign Windows executables (optional Authenticode)
-        if: github.event_name != 'pull_request'
         shell: pwsh
         env:
           WINDOWS_SIGNING_CERTIFICATE_BASE64: ${{ secrets.WINDOWS_SIGNING_CERTIFICATE_BASE64 }}
           WINDOWS_SIGNING_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_SIGNING_CERTIFICATE_PASSWORD }}
-        run: |
-          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERTIFICATE_BASE64)) {
-            Write-Host 'No Authenticode certificate configured; artifacts remain unsigned.'
-            exit 0
-          }
-
-          $certificatePath = Join-Path $env:RUNNER_TEMP 'kittydy0-authenticode.pfx'
-          try {
-            $certificateBytes = [Convert]::FromBase64String($env:WINDOWS_SIGNING_CERTIFICATE_BASE64)
-            [System.IO.File]::WriteAllBytes($certificatePath, $certificateBytes)
-
-            $sdkRoot = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\bin'
-            $signTool = Get-ChildItem -Path $sdkRoot -Filter signtool.exe -Recurse -ErrorAction Stop |
-              Where-Object { $_.FullName -match '[\\/]x64[\\/]signtool\.exe        with:
-          name: KittyDy0Launcher-Windows-x64
-          if-no-files-found: error
-          path: |
-            Output/KittyDy0Launcher-Setup-5.2.5.exe
-            publish/KittyDy0Launcher.exe
-            publish/sunrise-cli.exe
- } |
-              Sort-Object -Property FullName -Descending |
-              Select-Object -First 1
-
-            if ($null -eq $signTool) {
-              throw 'Windows SDK SignTool (x64) was not found on this runner.'
-            }
-
-            $targets = @(
-              'publish\KittyDy0Launcher.exe',
-              'publish\sunrise-cli.exe',
-              'Output\KittyDy0Launcher-Setup-5.2.5.exe'
-            )
-
-            foreach ($target in $targets) {
-              if (-not (Test-Path $target)) {
-                throw "File to sign was not found: $target"
-              }
-
-              $signArgs = @('sign', '/fd', 'SHA256', '/f', $certificatePath,
-                '/tr', 'http://timestamp.digicert.com', '/td', 'SHA256')
-              if (-not [string]::IsNullOrEmpty($env:WINDOWS_SIGNING_CERTIFICATE_PASSWORD)) {
-                $signArgs += @('/p', $env:WINDOWS_SIGNING_CERTIFICATE_PASSWORD)
-              }
-              $signArgs += $target
-
-              & $signTool.FullName @signArgs
-              if ($LASTEXITCODE -ne 0) {
-                throw "Authenticode signing failed for $target (exit code $LASTEXITCODE)."
-              }
-
-              & $signTool.FullName verify /pa /v $target
-              if ($LASTEXITCODE -ne 0) {
-                throw "Authenticode verification failed for $target (exit code $LASTEXITCODE)."
-              }
-              Write-Host "Signed and verified: $target"
-            }
-          }
-          finally {
-            if (Test-Path $certificatePath) {
-              Remove-Item -LiteralPath $certificatePath -Force
-            }
-          }
+        run: ./tools/sign-windows.ps1
 
       - name: Upload Windows artifacts
         uses: actions/upload-artifact@v4

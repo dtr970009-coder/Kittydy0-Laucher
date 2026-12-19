@@ -3,11 +3,13 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:c="clr-namespace:KittyDy0Launcher.Controls"
         Title="KittyDy0 Launcher 5.2.2" Icon="Assets/icon.png" Width="1100" Height="680"
+        MinWidth="940" MinHeight="600"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
-        ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen"
+        ResizeMode="CanResize" WindowStartupLocation="CenterScreen"
+        StateChanged="Window_StateChanged"
         FontFamily="{StaticResource BodyFont}" Foreground="{StaticResource TextBrush}">
 
-    <Border CornerRadius="20" Background="{DynamicResource WindowBg}"
+    <Border x:Name="WindowFrame" CornerRadius="20" Background="{DynamicResource WindowBg}"
             BorderBrush="#33FFE57F" BorderThickness="1" SnapsToDevicePixels="True">
         <Grid>
             <!--
@@ -246,6 +248,7 @@
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
 
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -309,8 +312,13 @@
                                    Foreground="{StaticResource SunBrush}" VerticalAlignment="Center"/>
                     </StackPanel>
 
-                    <Button Grid.Column="3" Content="—" Style="{StaticResource IconButton}" Click="Minimize_Click"/>
-                    <Button Grid.Column="4" Content="✕" Style="{StaticResource IconButton}" Click="Close_Click"/>
+                    <Button Grid.Column="3" Content="—" Style="{StaticResource IconButton}"
+                            ToolTip="Thu nhỏ" Click="Minimize_Click"/>
+                    <Button x:Name="MaxRestoreButton" Grid.Column="4" Content="□"
+                            Style="{StaticResource IconButton}" ToolTip="Phóng to"
+                            Click="MaximizeRestore_Click"/>
+                    <Button Grid.Column="5" Content="✕" Style="{StaticResource IconButton}"
+                            ToolTip="Đóng" Click="Close_Click"/>
                 </Grid>
 
                 <!-- ===== Nội dung các trang ===== -->
@@ -1067,9 +1075,18 @@
                                         </WrapPanel>
 
                                         <TextBlock Text="Nguồn tải" Style="{StaticResource Label}" Margin="0,7,0,4"/>
-                                        <ComboBox Style="{StaticResource PillComboBox}"
-                                                  ItemsSource="{Binding ModSources}"
-                                                  SelectedItem="{Binding ModSource, Mode=TwoWay}"/>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <RadioButton Content="Modrinth" GroupName="modsource"
+                                                         Style="{StaticResource SegmentRadio}"
+                                                         IsChecked="{Binding IsModrinthSource, Mode=TwoWay}"/>
+                                            <RadioButton Grid.Column="1" Content="CurseForge" Margin="8,0,0,0"
+                                                         GroupName="modsource" Style="{StaticResource SegmentRadio}"
+                                                         IsChecked="{Binding IsCurseForgeSource, Mode=TwoWay}"/>
+                                        </Grid>
 
                                         <TextBlock Text="Phiên bản Minecraft (ví dụ 1.21.1)"
                                                    Style="{StaticResource Label}" Margin="0,7,0,4"/>

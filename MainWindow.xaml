@@ -1043,6 +1043,9 @@
                                         <RadioButton Content="Resource Pack" Margin="6,0,0,0" GroupName="modcat"
                                                      Style="{StaticResource SegmentRadio}"
                                                      IsChecked="{Binding IsCatResourcePack, Mode=TwoWay}"/>
+                                        <RadioButton Content="Shader" Margin="6,0,0,0" GroupName="modcat"
+                                                     Style="{StaticResource SegmentRadio}"
+                                                     IsChecked="{Binding IsCatShader, Mode=TwoWay}"/>
                                         <RadioButton Content="Modpack" Margin="6,0,0,0" GroupName="modcat"
                                                      Style="{StaticResource SegmentRadio}"
                                                      IsChecked="{Binding IsCatModpack, Mode=TwoWay}"/>
@@ -1069,7 +1072,7 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <TextBox Style="{StaticResource PillTextBox}"
-                                                 ToolTip="Nhập tên mod, resource pack hoặc modpack"
+                                                 ToolTip="Nhập tên mod, resource pack, shader hoặc modpack"
                                                  Text="{Binding ModQuery, UpdateSourceTrigger=PropertyChanged}">
                                             <TextBox.InputBindings>
                                                 <KeyBinding Key="Return" Command="{Binding SearchModsCommand}"/>
@@ -1094,6 +1097,9 @@
                                             <Button Content="resourcepacks" Margin="6,0,0,0" Style="{StaticResource PillButton}"
                                                     Padding="11,6" FontSize="11.5"
                                                     Command="{Binding OpenInstanceSubFolderCommand}" CommandParameter="resourcepacks"/>
+                                            <Button Content="shaderpacks" Margin="6,0,0,0" Style="{StaticResource PillButton}"
+                                                    Padding="11,6" FontSize="11.5"
+                                                    Command="{Binding OpenInstanceSubFolderCommand}" CommandParameter="shaderpacks"/>
                                         </WrapPanel>
                                     </StackPanel>
 

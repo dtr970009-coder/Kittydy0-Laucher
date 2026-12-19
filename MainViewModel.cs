@@ -37,6 +37,9 @@ public partial class MainViewModel : ObservableObject
     private readonly SunriseService _sunriseService = new();
     private readonly HorizonRustService _horizonRustService = new();
     private int _sunriseBuildLoadStamp;
+    private string _msAccountUuid = "";
+    private int _playerHeadRequestId;
+    private static readonly HttpClient PlayerHeadHttp = new() { Timeout = TimeSpan.FromSeconds(12) };
 
     /// <summary>true = game vừa chạy, false = game đã thoát.</summary>
     public event Action<bool>? GameStateChanged;
@@ -77,6 +80,12 @@ public partial class MainViewModel : ObservableObject
     public string[] JavaMajors { get; } = { "8", "17", "21", "25" };
 
     [ObservableProperty] private string playerName = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPlayerHead))]
+    private ImageSource? playerHeadImage;
+
+    public bool HasPlayerHead => PlayerHeadImage != null;
 
     // ----- Tích hợp Windows -----
     [ObservableProperty] private bool mrpackAssociated;
@@ -584,7 +593,10 @@ public partial class MainViewModel : ObservableObject
         RefreshManagedJava();
         _ = RefreshCurseForgeProxyAsync();
         _ = LoadVersionsAsync();
-        _ = RestoreMicrosoftAsync();
+        if (CurrentAuth == AuthMode.ElyBy && _ely.Account is { } savedEly)
+            _ = LoadPlayerHeadAsync(savedEly.Uuid, savedEly.Username);
+        else if (CurrentAuth == AuthMode.Microsoft)
+            _ = RestoreMicrosoftAsync();
         _ = RefreshNewsAsync();
     }
 
@@ -602,6 +614,13 @@ public partial class MainViewModel : ObservableObject
         if (_loading) return;
         _config.AuthMode = CurrentAuth;
         _config.Save();
+
+        if (CurrentAuth == AuthMode.Microsoft)
+            _ = RestoreMicrosoftAsync();
+        else if (CurrentAuth == AuthMode.ElyBy && _ely.Account is { } account)
+            _ = LoadPlayerHeadAsync(account.Uuid, account.Username);
+        else
+            ClearPlayerHead();
     }
 
     partial void OnSelectedInstanceChanged(Instance? value)
@@ -2030,7 +2049,7 @@ public partial class MainViewModel : ObservableObject
             ModTotalPages = Math.Clamp((res.Total + ModBrowser.PageSize - 1) / ModBrowser.PageSize, 1, 500);
             foreach (var h in res.Hits) ModResults.Add(h);
             RefreshModCompat();
-            foreach (var h in res.Hits) _ = h.LoadIconAsync(); // tải icon nền; lỗi ảnh sẽ giữ ô thay thế
+            // Ảnh icon (kể cả GIF) được tải theo vòng đời control hiển thị trong từng thẻ.
 
             ModStatus = res.Hits.Count == 0
                 ? $"Không tìm thấy {KindName(kind)} nào trên {source}."
@@ -2505,13 +2524,69 @@ public partial class MainViewModel : ObservableObject
     /// <summary>Khi mở launcher: thử làm mới phiên Microsoft ngầm để hiện đúng tên (lỗi thì giữ nguyên, không báo).</summary>
     private async Task RestoreMicrosoftAsync()
     {
-        if (_ms == null || MsAccountName.Length == 0) return;
+        if (CurrentAuth != AuthMode.Microsoft || _ms == null || MsAccountName.Length == 0) return;
         try
         {
             var s = await _ms.TrySilentAsync();
-            if (s != null && !string.IsNullOrEmpty(s.Username)) MsAccountName = s.Username;
+            if (s != null && !string.IsNullOrEmpty(s.Username))
+            {
+                MsAccountName = s.Username;
+                _msAccountUuid = s.UUID ?? "";
+                await LoadPlayerHeadAsync(_msAccountUuid, MsAccountName);
+            }
         }
         catch { /* không có mạng thì thôi */ }
+    }
+
+    /// <summary>Tải đầu skin người chơi từ UUID của tài khoản đang đăng nhập.</summary>
+    private async Task LoadPlayerHeadAsync(string? uuid, string? username)
+    {
+        var requestId = Interlocked.Increment(ref _playerHeadRequestId);
+        PlayerHeadImage = null;
+
+        var identifier = !string.IsNullOrWhiteSpace(uuid) &&
+            Regex.IsMatch(uuid, @"^(?:[0-9a-fA-F]{32}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$")
+                ? uuid
+                : Regex.IsMatch(username ?? "", @"^[A-Za-z0-9_]{3,16}$") ? username : null;
+        if (string.IsNullOrWhiteSpace(identifier)) return;
+
+        try
+        {
+            var url = "https://mc-heads.net/avatar/" + Uri.EscapeDataString(identifier) + "/64";
+            using var response = await PlayerHeadHttp.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
+            response.EnsureSuccessStatusCode();
+
+            var finalUri = response.RequestMessage?.RequestUri;
+            if (finalUri == null || finalUri.Scheme != Uri.UriSchemeHttps ||
+                !finalUri.Host.Equals("mc-heads.net", StringComparison.OrdinalIgnoreCase))
+                return;
+            if (response.Content.Headers.ContentLength is > 1_000_000) return;
+
+            var bytes = await response.Content.ReadAsByteArrayAsync();
+            if (bytes.Length is 0 or > 1_000_000) return;
+
+            using var stream = new MemoryStream(bytes);
+            var bitmap = new BitmapImage();
+            bitmap.BeginInit();
+            bitmap.CacheOption = BitmapCacheOption.OnLoad;
+            bitmap.DecodePixelWidth = 64;
+            bitmap.StreamSource = stream;
+            bitmap.EndInit();
+            bitmap.Freeze();
+
+            if (requestId == Volatile.Read(ref _playerHeadRequestId) && CurrentAuth != AuthMode.Offline)
+                PlayerHeadImage = bitmap;
+        }
+        catch
+        {
+            // Nếu dịch vụ skin không phản hồi, ẩn avatar và giữ nguyên trạng thái đăng nhập.
+        }
+    }
+
+    private void ClearPlayerHead()
+    {
+        Interlocked.Increment(ref _playerHeadRequestId);
+        PlayerHeadImage = null;
     }
 
     [RelayCommand(CanExecute = nameof(CanAuth))]
@@ -2529,8 +2604,10 @@ public partial class MainViewModel : ObservableObject
         {
             var s = await _ms.SignInAsync();
             MsAccountName = s.Username ?? "";
+            _msAccountUuid = s.UUID ?? "";
             _config.MicrosoftName = MsAccountName;
             _config.Save();
+            await LoadPlayerHeadAsync(_msAccountUuid, MsAccountName);
             AuthMessage = $"Đã đăng nhập Microsoft: {MsAccountName}";
         }
         catch (Exception ex)
@@ -2559,6 +2636,8 @@ public partial class MainViewModel : ObservableObject
         finally
         {
             MsAccountName = "";
+            _msAccountUuid = "";
+            if (CurrentAuth == AuthMode.Microsoft) ClearPlayerHead();
             _config.MicrosoftName = "";
             _config.Save();
             AuthMessage = "Đã đăng xuất Microsoft.";
@@ -2588,6 +2667,8 @@ public partial class MainViewModel : ObservableObject
             ElyAccountName = acc.Username;
             ElyUser = "";
             ElyTotp = "";
+            if (CurrentAuth == AuthMode.ElyBy)
+                await LoadPlayerHeadAsync(acc.Uuid, acc.Username);
             AuthMessage = $"Đã đăng nhập Ely.by: {acc.Username}";
         }
         catch (AuthException ex)
@@ -2613,6 +2694,7 @@ public partial class MainViewModel : ObservableObject
         finally
         {
             ElyAccountName = "";
+            if (CurrentAuth == AuthMode.ElyBy) ClearPlayerHead();
             AuthMessage = "Đã đăng xuất Ely.by.";
             IsAuthBusy = false;
         }

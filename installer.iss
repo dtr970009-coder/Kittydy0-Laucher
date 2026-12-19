@@ -35,7 +35,7 @@ CloseApplications=yes
 RestartApplications=no
 
 [Languages]
-Name: "vietnamese"; MessagesFile: "compiler:Languages\Vietnamese.isl"
+Name: "vietnamese"; MessagesFile: "compiler:Default.isl"
 
 [Messages]
 WelcomeLabel1=Chào mừng bạn đến với [name]

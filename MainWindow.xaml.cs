@@ -20,6 +20,7 @@ public partial class MainWindow : LiquidGlassWindow
     {
         InitializeComponent();
         DataContext = _vm;
+        Window_StateChanged(this, EventArgs.Empty);
 
         // Có launcher thứ hai được mở: đưa cửa sổ này lên trước, hoặc nhập file .mrpack được gửi tới
         // Đổi ảnh nền thì chụp lại nền để thấu kính khúc xạ đúng ảnh mới (chờ giao diện vẽ xong rồi mới chụp)
@@ -207,13 +208,41 @@ public partial class MainWindow : LiquidGlassWindow
         }
     }
 
-    // Kéo cửa sổ bằng thanh tiêu đề tự vẽ
+    // Kéo cửa sổ bằng thanh tiêu đề tự vẽ; nhấp đúp để phóng to/khôi phục.
     private void TitleBar_MouseDown(object sender, MouseButtonEventArgs e)
     {
-        if (e.ButtonState == MouseButtonState.Pressed) DragMove();
+        if (e.ChangedButton != MouseButton.Left || e.ButtonState != MouseButtonState.Pressed) return;
+        if (e.ClickCount == 2)
+        {
+            ToggleMaximizeRestore();
+            e.Handled = true;
+            return;
+        }
+
+        DragMove();
     }
 
     private void Minimize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+    private void MaximizeRestore_Click(object sender, RoutedEventArgs e) => ToggleMaximizeRestore();
+
+    private void ToggleMaximizeRestore()
+    {
+        WindowState = WindowState == WindowState.Maximized
+            ? WindowState.Normal
+            : WindowState.Maximized;
+    }
+
+    private void Window_StateChanged(object? sender, EventArgs e)
+    {
+        if (WindowFrame == null || MaxRestoreButton == null) return;
+
+        var maximized = WindowState == WindowState.Maximized;
+        MaxRestoreButton.Content = maximized ? "❐" : "□";
+        MaxRestoreButton.ToolTip = maximized ? "Khôi phục" : "Phóng to";
+        WindowFrame.CornerRadius = maximized ? new CornerRadius(0) : new CornerRadius(20);
+    }
+
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
 
     private void CopyIp_Click(object sender, RoutedEventArgs e)

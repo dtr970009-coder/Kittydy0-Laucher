@@ -15,8 +15,8 @@ public class ModException : Exception
     public ModException(string message, Exception? inner = null) : base(message, inner) { }
 }
 
-/// <summary>Loại nội dung tải về: Mod, Resource Pack hoặc Modpack.</summary>
-public enum ModKind { Mod, ResourcePack, Modpack }
+/// <summary>Loại nội dung tải về: Mod, Resource Pack, Modpack hoặc Shader.</summary>
+public enum ModKind { Mod, ResourcePack, Modpack, Shader }
 
 /// <summary>Các hàm phụ cho phiên bản Minecraft dạng "1.20.1".</summary>
 internal static class McVersions
@@ -461,12 +461,18 @@ public class ModBrowser
 
     private static string ModrinthType(ModKind k) => k switch
     {
-        ModKind.ResourcePack => "resourcepack", ModKind.Modpack => "modpack", _ => "mod"
+        ModKind.ResourcePack => "resourcepack",
+        ModKind.Modpack => "modpack",
+        ModKind.Shader => "shader",
+        _ => "mod"
     };
 
     private static int CurseClass(ModKind k) => k switch
     {
-        ModKind.ResourcePack => 12, ModKind.Modpack => 4471, _ => 6
+        ModKind.ResourcePack => 12,
+        ModKind.Modpack => 4471,
+        ModKind.Shader => 6552,
+        _ => 6
     };
 
     /// <summary>Modrinth: Quilt chạy được cả mod Fabric nên tìm cả hai.</summary>
@@ -774,7 +780,8 @@ public class ModBrowser
         // Bản phù hợp với instance (nếu có), không có thì bản mới nhất
         JsonElement? ver = null;
         var matched = false;
-        var canMatch = mc != null && hit.Kind != ModKind.Modpack && (hit.Kind == ModKind.ResourcePack || loader != null);
+        var canMatch = mc != null && hit.Kind != ModKind.Modpack &&
+            (hit.Kind is ModKind.ResourcePack or ModKind.Shader || loader != null);
         if (canMatch)
         {
             var loaders = hit.Kind == ModKind.Mod ? ModrinthLoaders(loader!) : null;
@@ -813,7 +820,8 @@ public class ModBrowser
             d.Rows.Add(new ModDetailRow("Hỗ trợ Minecraft", text.Length > 240 ? text[..240] + "…" : text));
         }
         var ld = ModHit.OnlyLoaders(Strings(p, "loaders")).Select(LoaderInstaller.Label).ToList();
-        if (ld.Count > 0 && hit.Kind != ModKind.ResourcePack) d.Rows.Add(new ModDetailRow("Mod loader", string.Join(", ", ld)));
+        if (ld.Count > 0 && hit.Kind is not (ModKind.ResourcePack or ModKind.Shader))
+            d.Rows.Add(new ModDetailRow("Mod loader", string.Join(", ", ld)));
 
         d.Rows.Add(new ModDetailRow("Lượt tải", Num(p, "downloads").ToString("N0", Vi)));
         d.Rows.Add(new ModDetailRow("Theo dõi", Num(p, "followers").ToString("N0", Vi)));
@@ -842,7 +850,8 @@ public class ModBrowser
         var m = doc.RootElement.GetProperty("data");
         var modId = Num(m, "id");
 
-        var canMatch = mc != null && hit.Kind != ModKind.Modpack && (hit.Kind == ModKind.ResourcePack || loader != null);
+        var canMatch = mc != null && hit.Kind != ModKind.Modpack &&
+            (hit.Kind is ModKind.ResourcePack or ModKind.Shader || loader != null);
         JsonElement? file = null;
         var matched = false;
         if (canMatch)
@@ -894,7 +903,8 @@ public class ModBrowser
             d.Rows.Add(new ModDetailRow("Hỗ trợ Minecraft", text.Length > 240 ? text[..240] + "…" : text));
         }
         var ld = ModHit.OnlyLoaders(allGv).Select(LoaderInstaller.Label).Distinct().ToList();
-        if (ld.Count > 0 && hit.Kind != ModKind.ResourcePack) d.Rows.Add(new ModDetailRow("Mod loader", string.Join(", ", ld)));
+        if (ld.Count > 0 && hit.Kind is not (ModKind.ResourcePack or ModKind.Shader))
+            d.Rows.Add(new ModDetailRow("Mod loader", string.Join(", ", ld)));
 
         d.Rows.Add(new ModDetailRow("Lượt tải", Num(m, "downloadCount").ToString("N0", Vi)));
         if (m.TryGetProperty("categories", out var cats) && cats.ValueKind == JsonValueKind.Array)
@@ -934,7 +944,14 @@ public class ModBrowser
         if (hit.Kind == ModKind.Mod && CurseLoader(loader) == 0)
             throw new ModException("Instance chưa có mod loader. Hãy cài loader ở tab Instance trước.");
 
-        var targetDir = Path.Combine(gameDir, hit.Kind == ModKind.Mod ? "mods" : "resourcepacks");
+        var targetFolder = hit.Kind switch
+        {
+            ModKind.Mod => "mods",
+            ModKind.ResourcePack => "resourcepacks",
+            ModKind.Shader => "shaderpacks",
+            _ => throw new ModException("Loại nội dung này không thể cài trực tiếp vào instance.")
+        };
+        var targetDir = Path.Combine(gameDir, targetFolder);
         Directory.CreateDirectory(targetDir);
 
         var ctx = new InstallCtx
@@ -976,7 +993,13 @@ public class ModBrowser
         else
         {
             ctx.Report(-1, $"Đang tìm bản phù hợp của {title}...");
-            var loaders = ctx.Kind == ModKind.Mod ? ModrinthLoaders(ctx.Loader) : new[] { "minecraft" };
+            string[]? loaders = ctx.Kind switch
+            {
+                ModKind.Mod => ModrinthLoaders(ctx.Loader),
+                ModKind.ResourcePack => new[] { "minecraft" },
+                ModKind.Shader => null, // shaderpack lọc theo Minecraft, không lọc theo mod loader
+                _ => new[] { "minecraft" }
+            };
             ver = await PickModrinthVersionAsync(projectId, ctx.Mc, loaders, ct);
             // Resource pack đôi khi không gắn loader "minecraft": thử lại chỉ theo phiên bản
             if (ver == null && ctx.Kind == ModKind.ResourcePack)

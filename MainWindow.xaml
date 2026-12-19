@@ -352,7 +352,7 @@
                                 <ComboBox Style="{StaticResource PillComboBox}"
                                           ItemsSource="{Binding AuthModeLabels}"
                                           SelectedItem="{Binding AuthLabel, Mode=TwoWay}"/>
-                                <TextBox Margin="0,10,0,0" Style="{StaticResource PillTextBox}" MaxLength="16"
+                                <TextBox Margin="0,6,0,0" Style="{StaticResource PillTextBox}" MaxLength="16"
                                          Text="{Binding PlayerName, UpdateSourceTrigger=PropertyChanged}"
                                          Visibility="{Binding IsOfflineMode, Converter={StaticResource BoolToVis}}"/>
                                 <TextBlock Margin="6,8,0,0" FontSize="12" TextWrapping="Wrap"
@@ -387,10 +387,10 @@
 
                                 <Button Content="CHƠI" Margin="0,22,0,0" Style="{StaticResource PrimaryButton}"
                                         Command="{Binding PlayCommand}"/>
-                                <Button Content="Dừng / Hủy" Margin="0,10,0,0" Style="{StaticResource PillButton}"
+                                <Button Content="Dừng / Hủy" Margin="0,6,0,0" Style="{StaticResource PillButton}"
                                         Padding="22,9" FontSize="13" Command="{Binding StopCommand}"/>
 
-                                <ProgressBar Margin="0,18,0,0" Style="{StaticResource GoldProgress}"
+                                <ProgressBar Margin="0,6,0,0" Style="{StaticResource GoldProgress}"
                                              Value="{Binding Progress}"/>
                                 <TextBlock Margin="4,8,0,0" FontSize="12" Foreground="{StaticResource MutedBrush}"
                                            Text="{Binding StatusText}" TextWrapping="Wrap"/>
@@ -459,7 +459,7 @@
                                         <TextBox Style="{StaticResource PillTextBox}"
                                                  Text="{Binding SelectedInstance.Name, UpdateSourceTrigger=PropertyChanged}"/>
 
-                                        <Grid Margin="0,14,0,6">
+                                        <Grid Margin="0,8,0,4">
                                             <TextBlock Text="Phiên bản Minecraft (mới nhất → cổ nhất)"
                                                        Foreground="{StaticResource MutedBrush}" FontSize="12" Margin="4,0,0,0"/>
                                             <TextBlock Text="{Binding VersionInfo}" HorizontalAlignment="Right" FontSize="12"
@@ -493,17 +493,17 @@
                                             <TextBlock Margin="4,6,0,0" FontSize="12" TextWrapping="Wrap"
                                                        Foreground="{StaticResource MutedBrush}"
                                                        Text="{Binding LoaderListStatus}"/>
-                                            <Button Content="Tải &amp; cài mod loader" Margin="0,10,0,0" HorizontalAlignment="Left"
+                                            <Button Content="Tải &amp; cài mod loader" Margin="0,6,0,0" HorizontalAlignment="Left"
                                                     Style="{StaticResource PillButton}" Padding="20,10" FontSize="13"
                                                     Command="{Binding InstallLoaderCommand}"/>
                                         </StackPanel>
 
-                                        <Button Content="Gỡ mod loader khỏi instance này" Margin="0,10,0,0" HorizontalAlignment="Left"
+                                        <Button Content="Gỡ mod loader khỏi instance này" Margin="0,6,0,0" HorizontalAlignment="Left"
                                                 Style="{StaticResource PillButton}" Padding="20,10" FontSize="13"
                                                 Command="{Binding RemoveLoaderCommand}"
                                                 Visibility="{Binding SelectedInstance.HasLoader, Converter={StaticResource BoolToVis}}"/>
 
-                                        <Grid Margin="0,14,0,6">
+                                        <Grid Margin="0,8,0,4">
                                             <TextBlock Text="RAM" Foreground="{StaticResource MutedBrush}" FontSize="12" Margin="4,0,0,0"/>
                                             <TextBlock Text="{Binding SelectedInstance.RamGb, StringFormat='{}{0} GB'}"
                                                        HorizontalAlignment="Right" FontSize="13" FontWeight="SemiBold"
@@ -517,7 +517,7 @@
                                         <ComboBox Style="{StaticResource PillComboBox}" ItemsSource="{Binding InstanceJavaLabels}"
                                                   SelectedItem="{Binding SelectedInstance.JavaSourceLabel, Mode=TwoWay}"/>
 
-                                        <Grid Margin="0,10,0,0"
+                                        <Grid Margin="0,6,0,0"
                                               Visibility="{Binding SelectedInstance.IsCustomJava, Converter={StaticResource BoolToVis}}">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*"/>
@@ -601,7 +601,7 @@
                                                 HorizontalAlignment="Left" Padding="16,8" FontSize="12"
                                                 Command="{Binding StopCommand}"
                                                 Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}"/>
-                                        <ProgressBar Margin="0,10,0,0" Style="{StaticResource GoldProgress}"
+                                        <ProgressBar Margin="0,6,0,0" Style="{StaticResource GoldProgress}"
                                                      Value="{Binding Progress}"/>
                                         <TextBlock Margin="4,7,0,0" FontSize="12" TextWrapping="Wrap"
                                                    Foreground="{StaticResource MutedBrush}"
@@ -655,7 +655,8 @@
 
                                 <!-- Danh sách card ngang kiểu Modrinth -->
                                 <Grid Grid.Row="1">
-                                    <ListBox ItemsSource="{Binding ModResults}"
+                                    <ListBox x:Name="ModResultsList"
+                                             ItemsSource="{Binding ModResults}"
                                              SelectedItem="{Binding SelectedModHit, Mode=TwoWay}"
                                              Background="Transparent" BorderThickness="0"
                                              Foreground="{StaticResource TextBrush}"
@@ -664,7 +665,10 @@
                                              ScrollViewer.CanContentScroll="True"
                                              ScrollViewer.PanningMode="VerticalOnly"
                                              VirtualizingPanel.IsVirtualizing="True"
-                                             VirtualizingPanel.VirtualizationMode="Recycling">
+                                             VirtualizingPanel.ScrollUnit="Pixel"
+                                             VirtualizingPanel.VirtualizationMode="Recycling"
+                                             Loaded="ModResultsList_Loaded"
+                                             PreviewMouseWheel="ModResultsList_PreviewMouseWheel">
                                         <ListBox.ItemContainerStyle>
                                             <Style TargetType="{x:Type ListBoxItem}">
                                                 <Setter Property="Padding" Value="0"/>
@@ -989,7 +993,7 @@
                                                             </ItemsControl.ItemTemplate>
                                                         </ItemsControl>
 
-                                                        <StackPanel Margin="0,12,0,0"
+                                                        <StackPanel Margin="0,8,0,0"
                                                                     Visibility="{Binding ModDetail.HasChangelog, Converter={StaticResource BoolToVis}}">
                                                             <TextBlock Text="Thông tin cập nhật" FontSize="12"
                                                                        FontWeight="SemiBold" Foreground="{StaticResource SunBrush}"/>
@@ -1001,7 +1005,7 @@
                                                 </ScrollViewer>
 
                                                 <StackPanel Grid.Row="2" Orientation="Horizontal"
-                                                            HorizontalAlignment="Right" Margin="0,10,0,0">
+                                                            HorizontalAlignment="Right" Margin="0,6,0,0">
                                                     <Button Content="Cài đặt" Style="{StaticResource PrimaryButton}"
                                                             Padding="20,8" FontSize="11.5"
                                                             Command="{Binding InstallSelectedModVersionCommand}"/>
@@ -1016,7 +1020,7 @@
                                 </Grid>
 
                                 <StackPanel Grid.Row="2" Orientation="Horizontal"
-                                            HorizontalAlignment="Center" Margin="0,10,0,0">
+                                            HorizontalAlignment="Center" Margin="0,6,0,0">
                                     <Button Content="←  Trước" Style="{StaticResource PillButton}" Padding="18,7" FontSize="12"
                                             Command="{Binding PrevModPageCommand}" IsEnabled="{Binding HasPrevModPage}"/>
                                     <TextBlock Text="{Binding ModPageText}" VerticalAlignment="Center" Margin="14,0"
@@ -1029,14 +1033,11 @@
 
                         <!-- Tìm kiếm và chọn instance cài đặt; không còn thẻ chi tiết -->
                         <ContentControl Grid.Row="0" Grid.Column="1"
-                                        Style="{StaticResource GlassCard}" Padding="16,14">
-                            <ScrollViewer VerticalScrollBarVisibility="Auto"
-                                          HorizontalScrollBarVisibility="Disabled"
-                                          PanningMode="VerticalOnly">
-                                <StackPanel>
+                                        Style="{StaticResource GlassCard}" Padding="13,10" ClipToBounds="True">
+                            <StackPanel>
                                     <TextBlock Text="Tìm kiếm &amp; cài đặt" FontFamily="{StaticResource HeadFont}"
                                                FontWeight="ExtraBold" FontSize="21"/>
-                                    <TextBlock Text="Danh mục" Style="{StaticResource Label}" Margin="0,14,0,6"/>
+                                    <TextBlock Text="Danh mục" Style="{StaticResource Label}" Margin="0,8,0,4"/>
                                     <WrapPanel>
                                         <RadioButton Content="Mods" GroupName="modcat" Style="{StaticResource SegmentRadio}"
                                                      IsChecked="{Binding IsCatMods, Mode=TwoWay}"/>
@@ -1051,13 +1052,13 @@
                                                      IsChecked="{Binding IsCatModpack, Mode=TwoWay}"/>
                                     </WrapPanel>
 
-                                    <TextBlock Text="Nguồn tải" Style="{StaticResource Label}" Margin="0,14,0,5"/>
+                                    <TextBlock Text="Nguồn tải" Style="{StaticResource Label}" Margin="0,8,0,4"/>
                                     <ComboBox Style="{StaticResource PillComboBox}"
                                               ItemsSource="{Binding ModSources}"
                                               SelectedItem="{Binding ModSource, Mode=TwoWay}"/>
 
                                     <TextBlock Text="Phiên bản Minecraft (ví dụ 1.21.1)"
-                                               Style="{StaticResource Label}" Margin="0,12,0,5"/>
+                                               Style="{StaticResource Label}" Margin="0,8,0,4"/>
                                     <TextBox Style="{StaticResource PillTextBox}" MaxLength="12" Height="38"
                                              Text="{Binding ModMcVersion, UpdateSourceTrigger=PropertyChanged}">
                                         <TextBox.InputBindings>
@@ -1065,7 +1066,7 @@
                                         </TextBox.InputBindings>
                                     </TextBox>
 
-                                    <TextBlock Text="Tìm tên mod / từ khóa" Style="{StaticResource Label}" Margin="0,12,0,5"/>
+                                    <TextBlock Text="Tìm tên mod / từ khóa" Style="{StaticResource Label}" Margin="0,8,0,4"/>
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
@@ -1084,13 +1085,13 @@
                                     </Grid>
 
                                     <StackPanel Visibility="{Binding NeedsInstance, Converter={StaticResource BoolToVis}}">
-                                        <TextBlock Text="Cài vào instance" Style="{StaticResource Label}" Margin="0,14,0,5"/>
+                                        <TextBlock Text="Cài vào instance" Style="{StaticResource Label}" Margin="0,8,0,4"/>
                                         <ComboBox Style="{StaticResource PillComboBox}"
                                                   ItemsSource="{Binding Instances}" DisplayMemberPath="Name"
                                                   SelectedItem="{Binding SelectedInstance, Mode=TwoWay}"/>
                                         <TextBlock Margin="4,8,4,0" FontSize="11.5" TextWrapping="Wrap"
                                                    Foreground="{StaticResource SunBrush}" Text="{Binding ModTargetText}"/>
-                                        <WrapPanel Margin="0,10,0,0">
+                                        <WrapPanel Margin="0,6,0,0">
                                             <Button Content="Mở thư mục mods" Style="{StaticResource PillButton}"
                                                     Padding="11,6" FontSize="11.5"
                                                     Command="{Binding OpenInstanceSubFolderCommand}" CommandParameter="mods"/>
@@ -1120,17 +1121,16 @@
                                         </StackPanel>
                                     </Border>
 
-                                    <StackPanel Margin="0,18,0,0">
+                                    <StackPanel Margin="0,6,0,0">
                                         <TextBlock Text="Chọn một thẻ bên trái để xem chi tiết hoặc tải vào instance."
                                                    FontSize="11.5" TextWrapping="Wrap"
                                                    Foreground="{StaticResource MutedBrush}"/>
-                                        <Button Content="{Binding SelectedModActionText}" Margin="0,10,0,0"
+                                        <Button Content="{Binding SelectedModActionText}" Margin="0,6,0,0"
                                                 Style="{StaticResource PrimaryButton}" Padding="16,10"
                                                 Command="{Binding InstallModCommand}"
                                                 CommandParameter="{Binding SelectedModHit}"/>
                                     </StackPanel>
-                                </StackPanel>
-                            </ScrollViewer>
+                            </StackPanel>
                         </ContentControl>
 
                         <!-- Trạng thái tải và tiến trình -->
@@ -1163,7 +1163,7 @@
                                            Text="Đăng nhập tài khoản Microsoft sở hữu Minecraft Java Edition bản quyền. Phiên được lưu để lần sau tự đăng nhập."/>
 
                                 <StackPanel Visibility="{Binding IsMicrosoftSignedOut, Converter={StaticResource BoolToVis}}">
-                                    <Button Content="Đăng nhập Microsoft" Margin="0,18,0,0"
+                                    <Button Content="Đăng nhập Microsoft" Margin="0,6,0,0"
                                             Style="{StaticResource PrimaryButton}"
                                             Command="{Binding MicrosoftSignInCommand}"/>
                                 </StackPanel>
@@ -1198,7 +1198,7 @@
                                     <TextBlock Text="Mã 2FA (chỉ khi tài khoản bật xác thực 2 lớp)" Style="{StaticResource Label}"/>
                                     <TextBox Style="{StaticResource PillTextBox}" MaxLength="8"
                                              Text="{Binding ElyTotp, UpdateSourceTrigger=PropertyChanged}"/>
-                                    <Button Content="Đăng nhập Ely.by" Margin="0,18,0,0"
+                                    <Button Content="Đăng nhập Ely.by" Margin="0,6,0,0"
                                             Style="{StaticResource PrimaryButton}" Click="ElyLogin_Click"/>
                                 </StackPanel>
 
@@ -1330,11 +1330,11 @@
                                         </Grid>
                                         <c:LiquidGlassToggle Margin="0,14,0,0" Content="Liquid Glass (kính, viền sáng, ánh sáng)"
                                                              IsChecked="{Binding LiquidGlassOn, Mode=TwoWay}"/>
-                                        <c:LiquidGlassToggle Margin="0,12,0,0" Content="Giảm hiệu ứng chuyển động"
+                                        <c:LiquidGlassToggle Margin="0,8,0,0" Content="Giảm hiệu ứng chuyển động"
                                                              IsChecked="{Binding ReduceMotion, Mode=TwoWay}"/>
-                                        <c:LiquidGlassToggle Margin="0,12,0,0" Content="Khúc xạ thật (bẻ cong ảnh nền ở viền kính)"
+                                        <c:LiquidGlassToggle Margin="0,8,0,0" Content="Khúc xạ thật (bẻ cong ảnh nền ở viền kính)"
                                                              IsChecked="{Binding Refraction, Mode=TwoWay}" IsEnabled="{Binding RefractionAvailable}"/>
-                                        <TextBlock Margin="0,12,0,0" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"
+                                        <TextBlock Margin="0,8,0,0" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"
                                                    Text="Ảnh nền càng nhiều chi tiết thì khúc xạ càng rõ. Ảnh chỉ hiện ở chế độ Liquid Glass."/>
                                         <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                                             <c:LiquidGlassButton Content="Chọn ảnh nền" Padding="18,8" FontSize="13" Command="{Binding ChooseBackgroundCommand}"/>
@@ -1454,7 +1454,7 @@
                                         <TextBlock FontSize="12" TextWrapping="Wrap"
                                                    Foreground="{StaticResource SunBrush}"
                                                    Text="{Binding CurseForgeKeyStatus}"/>
-                                        <c:LiquidGlassButton Margin="0,10,0,0" HorizontalAlignment="Left"
+                                        <c:LiquidGlassButton Margin="0,6,0,0" HorizontalAlignment="Left"
                                                              Content="Kiểm tra kết nối" Padding="18,8" FontSize="13"
                                                              Command="{Binding RefreshCurseForgeProxyCommand}"/>
                                     </StackPanel>
@@ -1467,7 +1467,7 @@
                                                              IsChecked="{Binding MrpackAssociated, Mode=TwoWay}"/>
                                         <TextBlock Margin="0,8,0,0" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"
                                                    Text="Nếu Windows vẫn mở file .mrpack bằng ứng dụng khác, hãy chọn KittyDy0 Launcher trong Cài đặt ứng dụng mặc định (nút bên dưới)."/>
-                                        <c:LiquidGlassButton Margin="0,10,0,0" HorizontalAlignment="Left" Content="Mở cài đặt ứng dụng mặc định"
+                                        <c:LiquidGlassButton Margin="0,6,0,0" HorizontalAlignment="Left" Content="Mở cài đặt ứng dụng mặc định"
                                                              Padding="18,8" FontSize="13" Click="DefaultApps_Click"/>
                                     </StackPanel>
                                 </c:LiquidGlassCard>
@@ -1477,7 +1477,7 @@
                                 <ComboBox Style="{StaticResource PillComboBox}" ItemsSource="{Binding GlobalJavaLabels}"
                                           SelectedItem="{Binding GlobalJavaLabel, Mode=TwoWay}"/>
 
-                                <Grid Margin="0,14,0,6">
+                                <Grid Margin="0,8,0,4">
                                     <TextBlock Text="RAM mặc định cho instance mới" Foreground="{StaticResource MutedBrush}"
                                                FontSize="12" Margin="4,0,0,0"/>
                                     <TextBlock Text="{Binding DefaultRamGb, StringFormat='{}{0} GB'}" HorizontalAlignment="Right"
@@ -1503,7 +1503,7 @@
                                 <TextBlock Margin="4,10,0,0" FontSize="12" TextWrapping="Wrap"
                                            Foreground="{StaticResource MutedBrush}"
                                            Text="{Binding ManagedJavaText, StringFormat='Java đã tải: {0}'}"/>
-                                <ProgressBar Margin="0,12,0,0" Style="{StaticResource GoldProgress}" Value="{Binding Progress}"/>
+                                <ProgressBar Margin="0,8,0,0" Style="{StaticResource GoldProgress}" Value="{Binding Progress}"/>
                                 <TextBlock Margin="4,8,0,0" FontSize="12" Foreground="{StaticResource MutedBrush}"
                                            Text="{Binding StatusText}" TextWrapping="Wrap"/>
 

@@ -1386,6 +1386,10 @@
                                                              IsChecked="{Binding LiquidGlassOn, Mode=TwoWay}"/>
                                         <c:LiquidGlassToggle Margin="0,12,0,0" Content="Giảm hiệu ứng chuyển động"
                                                              IsChecked="{Binding ReduceMotion, Mode=TwoWay}"/>
+                                        <c:LiquidGlassToggle Margin="0,12,0,0" Content="Ẩn nền launcher (xuyên thấu desktop)"
+                                                             IsChecked="{Binding DesktopTransparent, Mode=TwoWay}"/>
+                                        <TextBlock Margin="0,6,0,0" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"
+                                                   Text="Bật để bỏ lớp ảnh và màu nền lớn, nhìn thấy desktop qua các khoảng trống. Các thẻ nội dung vẫn giữ độ tương phản để dễ đọc."/>
                                         <c:LiquidGlassToggle Margin="0,12,0,0" Content="Khúc xạ thật (bẻ cong ảnh nền ở viền kính)"
                                                              IsChecked="{Binding Refraction, Mode=TwoWay}" IsEnabled="{Binding RefractionAvailable}"/>
                                         <TextBlock Margin="0,12,0,0" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"

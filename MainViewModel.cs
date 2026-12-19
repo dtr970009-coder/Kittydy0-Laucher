@@ -116,6 +116,7 @@ public partial class MainViewModel : ObservableObject
     }
 
     [ObservableProperty] private bool refraction = true;
+    [ObservableProperty] private bool desktopTransparent;
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasBackgroundImage))]
     [NotifyPropertyChangedFor(nameof(ShowDefaultArt))]
@@ -126,6 +127,13 @@ public partial class MainViewModel : ObservableObject
 
     /// <summary>Khúc xạ tính bằng CPU nên máy nào cũng dùng được; giữ thuộc tính này để khóa công tắc nếu cần.</summary>
     public bool RefractionAvailable => true;
+
+    partial void OnDesktopTransparentChanged(bool value)
+    {
+        if (_loading) return;
+        _config.DesktopTransparent = value;
+        _config.Save();
+    }
 
     partial void OnRefractionChanged(bool value)
     {
@@ -543,6 +551,7 @@ public partial class MainViewModel : ObservableObject
         PlayerName = _config.PlayerName;
         MrpackAssociated = FileAssociation.IsRegistered();
         Refraction = _config.Refraction;
+        DesktopTransparent = _config.DesktopTransparent;
         {
             var up = UiPrefs.From(_config);   // đã kẹp giá trị hợp lệ
             _config.AccentColor = up.AccentColor; _config.BaseColor = up.BaseColor; _config.TextColor = up.TextColor;

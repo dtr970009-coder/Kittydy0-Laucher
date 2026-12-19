@@ -20,6 +20,12 @@ public partial class MainWindow : LiquidGlassWindow
     {
         InitializeComponent();
         DataContext = _vm;
+        ApplyDesktopTransparency(_vm.DesktopTransparent);
+        _vm.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(MainViewModel.DesktopTransparent))
+                Dispatcher.Invoke(() => ApplyDesktopTransparency(_vm.DesktopTransparent));
+        };
         Window_StateChanged(this, EventArgs.Empty);
 
         // Có launcher thứ hai được mở: đưa cửa sổ này lên trước, hoặc nhập file .mrpack được gửi tới
@@ -231,6 +237,17 @@ public partial class MainWindow : LiquidGlassWindow
         WindowState = WindowState == WindowState.Maximized
             ? WindowState.Normal
             : WindowState.Maximized;
+    }
+
+    /// <summary>Ẩn lớp artwork và làm nền cửa sổ trong suốt để thấy desktop phía sau.</summary>
+    private void ApplyDesktopTransparency(bool enabled)
+    {
+        if (WindowFrame == null || BackdropArt == null) return;
+        WindowFrame.Background = enabled ? Brushes.Transparent : (Brush)FindResource("WindowBg");
+        BackdropArt.Visibility = enabled ? Visibility.Collapsed : Visibility.Visible;
+        WindowFrame.BorderBrush = enabled
+            ? new SolidColorBrush(Color.FromArgb(0x55, 0xFF, 0xE5, 0x7F))
+            : new SolidColorBrush(Color.FromArgb(0x33, 0xFF, 0xE5, 0x7F));
     }
 
     private void Window_StateChanged(object? sender, EventArgs e)

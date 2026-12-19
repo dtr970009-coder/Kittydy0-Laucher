@@ -40,6 +40,9 @@ public class AppConfig
     /// <summary>Khúc xạ thật bằng pixel shader trong chế độ Liquid Glass.</summary>
     public bool Refraction { get; set; } = true;
 
+    /// <summary>Ẩn artwork nền để phần trống của cửa sổ nhìn xuyên xuống desktop.</summary>
+    public bool DesktopTransparent { get; set; } = false;
+
     /// <summary>Đường dẫn ảnh nền tuỳ chọn (hiện sau lớp kính nên khúc xạ thấy rõ); rỗng = nền mặc định.</summary>
     public string BackgroundImage { get; set; } = "";
 

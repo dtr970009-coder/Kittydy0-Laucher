@@ -1884,9 +1884,11 @@ public partial class MainViewModel : ObservableObject
             if (filter != null)
             {
                 var match = Instances.FirstOrDefault(x => x.VersionId == filter);
-                return match != null
-                    ? $"Đang xem bản cho Minecraft {filter} · sẽ cài vào \"{match.Name}\"."
-                    : $"Đang xem bản cho Minecraft {filter} · chưa có instance này, khi tải launcher sẽ hỏi tạo instance mới.";
+                if (match == null)
+                    return $"Đang xem bản cho Minecraft {filter} · chưa có instance này, khi tải launcher sẽ hỏi tạo instance mới.";
+                return ModCategory == ModKind.Shader
+                    ? $"Đang xem bản shader cho Minecraft {filter} · sẽ cài vào shaderpacks của \"{match.Name}\". Cần Iris/Oculus hoặc OptiFine tương thích."
+                    : $"Đang xem bản cho Minecraft {filter} · sẽ cài vào \"{match.Name}\".";
             }
 
             if (i == null) return "Chưa có instance nào.";

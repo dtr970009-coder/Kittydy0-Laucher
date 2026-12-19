@@ -99,6 +99,9 @@ jobs:
       - name: Build Setup.exe
         shell: pwsh
         run: |
+          if (-not (Test-Path 'Languages\Vietnamese.isl')) {
+            throw 'Bundled language file Languages\Vietnamese.isl was not found.'
+          }
           $compiler = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
           if (-not (Test-Path $compiler)) {
             throw "Inno Setup compiler not found: $compiler"

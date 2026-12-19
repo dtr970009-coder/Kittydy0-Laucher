@@ -1789,10 +1789,11 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private string modQuery = "";
     [ObservableProperty] private string modStatus = "";
 
-    // Loại đang xem: ba nút chọn Mods / Resource Pack / Modpack
+    // Loại đang xem: Mods / Resource Pack / Shader / Modpack
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsCatMods))]
     [NotifyPropertyChangedFor(nameof(IsCatResourcePack))]
+    [NotifyPropertyChangedFor(nameof(IsCatShader))]
     [NotifyPropertyChangedFor(nameof(IsCatModpack))]
     [NotifyPropertyChangedFor(nameof(NeedsInstance))]
     [NotifyPropertyChangedFor(nameof(ModTargetText))]
@@ -1800,6 +1801,7 @@ public partial class MainViewModel : ObservableObject
 
     public bool IsCatMods { get => ModCategory == ModKind.Mod; set { if (value) ModCategory = ModKind.Mod; } }
     public bool IsCatResourcePack { get => ModCategory == ModKind.ResourcePack; set { if (value) ModCategory = ModKind.ResourcePack; } }
+    public bool IsCatShader { get => ModCategory == ModKind.Shader; set { if (value) ModCategory = ModKind.Shader; } }
     public bool IsCatModpack { get => ModCategory == ModKind.Modpack; set { if (value) ModCategory = ModKind.Modpack; } }
 
     /// <summary>Modpack tạo instance mới nên không cần chọn instance.</summary>
@@ -1861,7 +1863,10 @@ public partial class MainViewModel : ObservableObject
 
     private static string KindName(ModKind k) => k switch
     {
-        ModKind.ResourcePack => "resource pack", ModKind.Modpack => "modpack", _ => "mod"
+        ModKind.ResourcePack => "resource pack",
+        ModKind.Shader => "shader",
+        ModKind.Modpack => "modpack",
+        _ => "mod"
     };
 
     /// <summary>Dòng mô tả nơi mục tải về sẽ được cài.</summary>
@@ -1887,6 +1892,8 @@ public partial class MainViewModel : ObservableObject
             if (i == null) return "Chưa có instance nào.";
             if (ModCategory == ModKind.ResourcePack)
                 return $"Cài vào thư mục resourcepacks của \"{i.Name}\" · Minecraft {i.VersionId}";
+            if (ModCategory == ModKind.Shader)
+                return $"Cài vào thư mục shaderpacks của \"{i.Name}\" · Minecraft {i.VersionId}. Để bật shader, instance cần Iris/Oculus hoặc OptiFine tương thích.";
             return i.HasLoader
                 ? $"Minecraft {i.VersionId} · {LoaderInstaller.Label(i.LoaderType)} {i.LoaderVersion}".Trim()
                 : $"Minecraft {i.VersionId} · chưa có mod loader. Hãy cài loader ở tab Instance trước.";

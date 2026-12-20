@@ -2925,6 +2925,19 @@ public partial class MainViewModel : ObservableObject
         {
             AppendLog($"=== Nhập modpack: {Path.GetFileName(path)} ({info.Kind}) ===");
 
+            // Phải cố định FolderName trước khi truy cập GameDir.
+            // Nếu Save() chỉ được gọi sau khi cài xong, GameDir trước đó dùng ID làm đường dẫn;
+            // Save() sau đó đổi sang FolderName và khiến launcher mở một thư mục minecraft trống.
+            if (isNew)
+            {
+                InstanceStore.Save(target);
+                AppendLog($"Thư mục cài modpack: {target.GameDir}");
+            }
+            else
+            {
+                AppendLog($"Thư mục cài ZIP: {target.GameDir}");
+            }
+
             // 1. Cài mod loader (nếu modpack cần)
             if (isNew && !string.IsNullOrEmpty(info.LoaderType))
             {
@@ -2941,7 +2954,8 @@ public partial class MainViewModel : ObservableObject
             var result = await new ModpackInstaller(AppendLog, ApiKeys.Resolve(_config))
                 .InstallAsync(path, info, target.GameDir, Report, cts.Token);
 
-            // 3. Lưu instance mới
+            // 3. Lưu lại metadata (loader, launchId...) sau khi cài thành công.
+            // FolderName đã được cố định ở đầu quy trình nên GameDir không đổi giữa chừng.
             if (isNew)
             {
                 InstanceStore.Save(target);

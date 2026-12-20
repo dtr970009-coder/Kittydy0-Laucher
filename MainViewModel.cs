@@ -2955,6 +2955,22 @@ public partial class MainViewModel : ObservableObject
             var result = await new ModpackInstaller(AppendLog, ApiKeys.Resolve(_config))
                 .InstallAsync(path, info, target.GameDir, Report, cts.Token);
 
+            // Kiểm tra hậu cài: nếu manifest có khai báo mod thì thư mục mods phải có file thực tế.
+            var modsDirectory = Path.Combine(target.GameDir, "mods");
+            var hasDeclaredMods = info.Kind switch
+            {
+                ModpackKind.Modrinth => info.Files.Any(f =>
+                    f.RelPath.Replace('\\', '/').StartsWith("mods/", StringComparison.OrdinalIgnoreCase)),
+                ModpackKind.CurseForge => info.CurseFiles.Count > 0,
+                _ => false
+            };
+            var installedModFiles = Directory.Exists(modsDirectory)
+                ? Directory.EnumerateFiles(modsDirectory, "*", SearchOption.AllDirectories).Count()
+                : 0;
+            AppendLog($"Kiểm tra mods: {installedModFiles} file trong {modsDirectory}");
+            if (hasDeclaredMods && installedModFiles == 0)
+                result.Warnings.Add("Manifest có khai báo mod nhưng thư mục mods chưa có file. Hãy xem các cảnh báo tải file ở phía trên.");
+
             // 3. Lưu lại metadata (loader, launchId...) sau khi cài thành công.
             // FolderName đã được cố định ở đầu quy trình nên GameDir không đổi giữa chừng.
             if (isNew)

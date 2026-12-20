@@ -535,9 +535,9 @@ public class ModpackInstaller
                 }
                 if (string.IsNullOrEmpty(sha1)) sha1 = null;
 
-                // API này không cho biết loại; .jar là mod, còn lại để vào resourcepacks
-                var folder = name.EndsWith(".jar", StringComparison.OrdinalIgnoreCase) ? "mods" : "resourcepacks";
-                list.Add(new ModpackFile($"{folder}/{name}", new List<string> { url }, sha1, null));
+                // manifest.files của CurseForge là danh sách addon/mod của modpack.
+                // File mod không nhất thiết có đuôi .jar; không được đẩy file .zip/.jar lạ sang resourcepacks.
+                list.Add(new ModpackFile($"mods/{name}", new List<string> { url }, sha1, null));
             }
 
             foreach (var c in chunk.Where(c => !found.Contains(c.FileId)))

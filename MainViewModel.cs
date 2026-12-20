@@ -2925,6 +2925,20 @@ public partial class MainViewModel : ObservableObject
         {
             AppendLog($"=== Nhập modpack: {Path.GetFileName(path)} ({info.Kind}) ===");
 
+            // Cố định FolderName trước khi truy cập GameDir nhưng chưa lưu instance vào danh sách.
+            // Nếu để FolderName rỗng, GameDir sẽ dùng ID; đến lúc Save() đổi sang FolderName,
+            // mod đã giải nén nằm ở thư mục cũ và launcher mở một thư mục minecraft trống.
+            // Chỉ Save metadata sau khi cài thành công để không hiện instance dở dang nếu ứng dụng bị đóng.
+            if (isNew)
+            {
+                target.FolderName = InstanceStore.BuildFolderName(target);
+                AppendLog($"Thư mục cài modpack: {target.GameDir}");
+            }
+            else
+            {
+                AppendLog($"Thư mục cài ZIP: {target.GameDir}");
+            }
+
             // 1. Cài mod loader (nếu modpack cần)
             if (isNew && !string.IsNullOrEmpty(info.LoaderType))
             {
@@ -2941,7 +2955,24 @@ public partial class MainViewModel : ObservableObject
             var result = await new ModpackInstaller(AppendLog, ApiKeys.Resolve(_config))
                 .InstallAsync(path, info, target.GameDir, Report, cts.Token);
 
-            // 3. Lưu instance mới
+            // Kiểm tra hậu cài: nếu manifest có khai báo mod thì thư mục mods phải có file thực tế.
+            var modsDirectory = Path.Combine(target.GameDir, "mods");
+            var hasDeclaredMods = info.Kind switch
+            {
+                ModpackKind.Modrinth => info.Files.Any(f =>
+                    f.RelPath.Replace('\\', '/').StartsWith("mods/", StringComparison.OrdinalIgnoreCase)),
+                ModpackKind.CurseForge => info.CurseFiles.Count > 0,
+                _ => false
+            };
+            var installedModFiles = Directory.Exists(modsDirectory)
+                ? Directory.EnumerateFiles(modsDirectory, "*", SearchOption.AllDirectories).Count()
+                : 0;
+            AppendLog($"Kiểm tra mods: {installedModFiles} file trong {modsDirectory}");
+            if (hasDeclaredMods && installedModFiles == 0)
+                result.Warnings.Add("Manifest có khai báo mod nhưng thư mục mods chưa có file. Hãy xem các cảnh báo tải file ở phía trên.");
+
+            // 3. Lưu lại metadata (loader, launchId...) sau khi cài thành công.
+            // FolderName đã được cố định ở đầu quy trình nên GameDir không đổi giữa chừng.
             if (isNew)
             {
                 InstanceStore.Save(target);

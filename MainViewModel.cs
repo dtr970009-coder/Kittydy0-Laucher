@@ -2925,12 +2925,13 @@ public partial class MainViewModel : ObservableObject
         {
             AppendLog($"=== Nhập modpack: {Path.GetFileName(path)} ({info.Kind}) ===");
 
-            // Phải cố định FolderName trước khi truy cập GameDir.
-            // Nếu Save() chỉ được gọi sau khi cài xong, GameDir trước đó dùng ID làm đường dẫn;
-            // Save() sau đó đổi sang FolderName và khiến launcher mở một thư mục minecraft trống.
+            // Cố định FolderName trước khi truy cập GameDir nhưng chưa lưu instance vào danh sách.
+            // Nếu để FolderName rỗng, GameDir sẽ dùng ID; đến lúc Save() đổi sang FolderName,
+            // mod đã giải nén nằm ở thư mục cũ và launcher mở một thư mục minecraft trống.
+            // Chỉ Save metadata sau khi cài thành công để không hiện instance dở dang nếu ứng dụng bị đóng.
             if (isNew)
             {
-                InstanceStore.Save(target);
+                target.FolderName = InstanceStore.BuildFolderName(target);
                 AppendLog($"Thư mục cài modpack: {target.GameDir}");
             }
             else

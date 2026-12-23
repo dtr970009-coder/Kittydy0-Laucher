@@ -53,6 +53,10 @@ public sealed class SunriseService
 
     public static string DefaultLauncherPath => GetPortableLauncherPath() ?? LegacyLauncherPath;
 
+    // Automatic setup uses the managed portable copy, so an older system install
+    // cannot silently select a CLI that requires preinstalled Minecraft files.
+    public static string? FindManagedLauncher() => GetPortableLauncherPath();
+
     private static string? GetPortableLauncherPath()
     {
         try
@@ -452,9 +456,15 @@ public sealed class SunriseService
             .ConfigureAwait(false);
     }
 
-    public Process StartGame(string launcherPath, string profileName, Action<string>? log)
+    public Process StartGame(string launcherPath, string profileName, Action<string>? log, RustGraphicsSettings? alternative = null)
     {
-        var info = CreateCliStartInfo(launcherPath, new[] { "play", "--instance", profileName });
+        var args = new List<string> { "play", "--instance", profileName };
+        if (alternative != null)
+            foreach (var arg in GameRunner.SplitArgs(alternative.AlternativeArgs ?? ""))
+                args.Add("--arg=" + arg);
+        var info = CreateCliStartInfo(launcherPath, args);
+        if (alternative != null)
+            HorizonRustService.ApplyAlternativeEnvironment(info, alternative.AlternativeEnv, log);
         var process = new Process { StartInfo = info, EnableRaisingEvents = true };
         if (log != null)
         {
@@ -536,6 +546,8 @@ public sealed class SunriseService
         var message = string.Join(Environment.NewLine, new[] { stderr.Trim(), stdout.Trim() }
             .Where(value => !string.IsNullOrWhiteSpace(value)));
         if (string.IsNullOrWhiteSpace(message)) message = "Sunrise CLI không cung cấp thông báo lỗi.";
+        if (Regex.IsMatch(message, @"26\.3\.(json|jar)|no versions[/\\]26\.3", RegexOptions.IgnoreCase))
+            message += Environment.NewLine + "Sunrise đang thiếu tệp Minecraft 26.3. Kiểm tra đăng nhập Microsoft sở hữu Minecraft Java và kết nối mạng, sau đó thử lại. Nếu vẫn lỗi, gửi toàn bộ Nhật ký Sunrise.";
         return $"Sunrise CLI kết thúc với mã {exitCode}: {message}";
     }
 

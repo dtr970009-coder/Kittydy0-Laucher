@@ -1,16 +1,23 @@
-# KittyDy0 Launcher 5.2.3
+# KittyDy0 Launcher 6.0.2
 
 ## Minecraft Rust (Sunrise) — one-click
 - Tab Instance -> `+ Rust` -> `TẢI & CHƠI MINECRAFT RUST`.
 - KittyDy0 tự tải ZIP portable Windows x64 mới nhất, kiểm tra SHA-256, giải nén an toàn, chọn Stable mới nhất, cài build và chuẩn bị tài nguyên.
 - Lần đầu cần xác nhận tài khoản Microsoft sở hữu Minecraft: Java Edition. KittyDy0 tự mở trang xác nhận, sao chép mã vào clipboard và tự tiếp tục sau khi đăng nhập; người dùng không phải mở cửa sổ Sunrise riêng.
+- Sunrise chính thức yêu cầu tài khoản Microsoft sở hữu Minecraft Java; chế độ Offline của bản Horizon cũ không dùng được với Sunrise chính thức.
 - Các lần sau dùng lại engine, profile và build đã chuẩn bị. Mỗi instance KittyDy0 có một profile Sunrise riêng.
 - Engine được lưu vào `%AppData%\KittyDy0Launcher\sunrise-runtime`; không chạy `setup.exe`, không tạo Apps & Features entry hoặc shortcut Sunrise riêng, không cần quyền Admin.
 - Sunrise Launcher và game vẫn là binary nguyên bản, không bị sửa đổi. KittyDy0 là tích hợp không chính thức. Xem `THIRD_PARTY_NOTICES.md` và giấy phép gốc.
 
-## Tao Setup.exe
-Giai nen zip vao mot thu muc TRONG, roi nhap dup TAO-SETUP.bat.
-Script tu build ban doc lap va tao Output\KittyDy0Launcher-Setup.exe (can Inno Setup).
+## Tạo bộ cài Windows x64
+Workflow GitHub Actions **Build KittyDy0 Launcher (Windows)** tạo bộ cài và bản EXE độc lập trong mục Artifacts. Để tạo trên máy, cài .NET 8 SDK và Inno Setup 6, sau đó chạy:
+
+```powershell
+dotnet publish KittyDy0Launcher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:IncludeAllContentForSelfExtract=true -o publish
+& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer.iss
+```
+
+Bộ cài chứa launcher và biểu tượng. Sunrise portable cùng tài nguyên game được tải khi cần; máy mới không cần chép dữ liệu tài khoản hay thư mục .minecraft từ máy phát triển.
 
 ## Chay thu nhanh (khong can Setup)
 dotnet run

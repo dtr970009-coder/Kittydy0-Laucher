@@ -8,10 +8,10 @@
     <UseWPF>true</UseWPF>
     <RootNamespace>KittyDy0Launcher</RootNamespace>
     <AssemblyName>KittyDy0Launcher</AssemblyName>
-    <Version>6.0.0</Version>
-    <AssemblyVersion>6.0.0.0</AssemblyVersion>
-    <FileVersion>6.0.0.0</FileVersion>
-    <InformationalVersion>6.0.0</InformationalVersion>
+    <Version>6.0.2</Version>
+    <AssemblyVersion>6.0.2.0</AssemblyVersion>
+    <FileVersion>6.0.2.0</FileVersion>
+    <InformationalVersion>6.0.2</InformationalVersion>
     <Product>KittyDy0 Launcher</Product>
     <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
   </PropertyGroup>
@@ -24,10 +24,6 @@
     <PackageReference Include="SkiaSharp" Version="4.159.0" />
     <PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="4.159.0" />
     <PackageReference Include="Svg.Skia" Version="5.2.5" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Content Include="tools\sunrise-cli.exe" Link="sunrise-cli.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- Font nhúng vào exe: bỏ các file .ttf vào thư mục Fonts -->

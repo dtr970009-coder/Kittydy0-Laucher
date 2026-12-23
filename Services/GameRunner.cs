@@ -190,7 +190,7 @@ public class GameRunner
         }
     }
 
-    private static IEnumerable<string> SplitArgs(string s) =>
+    internal static IEnumerable<string> SplitArgs(string s) =>
         Regex.Matches(s, @"""([^""]*)""|(\S+)")
             .Select(m => m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value);
 

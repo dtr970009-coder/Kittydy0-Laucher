@@ -23,7 +23,7 @@ public partial class MainWindow : LiquidGlassWindow
         ApplyDesktopTransparency(_vm.DesktopTransparent);
         _vm.PropertyChanged += (_, args) =>
         {
-            if (args.PropertyName == nameof(MainViewModel.DesktopTransparent))
+            if (args.PropertyName is nameof(MainViewModel.DesktopTransparent) or nameof(MainViewModel.LiquidGlassOn))
                 Dispatcher.Invoke(() => ApplyDesktopTransparency(_vm.DesktopTransparent));
         };
         Window_StateChanged(this, EventArgs.Empty);
@@ -65,7 +65,7 @@ public partial class MainWindow : LiquidGlassWindow
         Loaded += (_, _) =>
         {
             // Ảnh nền làm nguồn khúc xạ cho mọi thấu kính kính-lỏng
-            GlassBackdrop.SetSource(BackdropArt);
+            GlassBackdrop.SetSource(_vm.DesktopTransparent ? null : BackdropArt);
 
             // Vị trí thanh menu theo cá nhân hóa (đặt trước khi định vị chỉ báo)
             ApplyNavDock();
@@ -214,18 +214,71 @@ public partial class MainWindow : LiquidGlassWindow
         }
     }
 
-    // Kéo cửa sổ bằng thanh tiêu đề tự vẽ; nhấp đúp để phóng to/khôi phục.
+    private Point? _dragStartScreen;
+    private Point _dragStartWindow;
+    private bool _windowDragging;
+
+    // Di chuyển cửa sổ trong lúc giữ chuột để WPF tiếp tục vẽ các lớp kính.
     private void TitleBar_MouseDown(object sender, MouseButtonEventArgs e)
     {
         if (e.ChangedButton != MouseButton.Left || e.ButtonState != MouseButtonState.Pressed) return;
+        if (IsTitleBarControl(e.OriginalSource as DependencyObject)) return;
         if (e.ClickCount == 2)
         {
             ToggleMaximizeRestore();
             e.Handled = true;
             return;
         }
+        if (WindowState != WindowState.Normal) return;
 
-        DragMove();
+        _dragStartScreen = PointToScreen(e.GetPosition(this));
+        _dragStartWindow = new Point(Left, Top);
+        _windowDragging = false;
+        Mouse.Capture(TitleBarGrid, CaptureMode.Element);
+        e.Handled = true;
+    }
+
+    private bool IsTitleBarControl(DependencyObject? source)
+    {
+        while (source != null && source != TitleBarGrid)
+        {
+            if (source is System.Windows.Controls.Primitives.ButtonBase or
+                System.Windows.Controls.Primitives.Selector or
+                System.Windows.Controls.TextBox or System.Windows.Controls.ComboBox)
+                return true;
+            source = source is Visual or System.Windows.Media.Media3D.Visual3D
+                ? VisualTreeHelper.GetParent(source)
+                : LogicalTreeHelper.GetParent(source);
+        }
+        return false;
+    }
+
+    private void TitleBar_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (_dragStartScreen is not Point start || e.LeftButton != MouseButtonState.Pressed) return;
+        var screen = PointToScreen(e.GetPosition(this));
+        var delta = screen - start;
+        var transform = PresentationSource.FromVisual(this)?.CompositionTarget?.TransformFromDevice ?? Matrix.Identity;
+        var dip = transform.Transform(delta);
+        if (!_windowDragging && Math.Abs(dip.X) < SystemParameters.MinimumHorizontalDragDistance &&
+            Math.Abs(dip.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+        _windowDragging = true;
+        SetCurrentValue(LeftProperty, _dragStartWindow.X + dip.X);
+        SetCurrentValue(TopProperty, _dragStartWindow.Y + dip.Y);
+    }
+
+    private void TitleBar_MouseUp(object sender, MouseButtonEventArgs e) => EndTitleBarDrag();
+
+    private void TitleBar_LostMouseCapture(object sender, MouseEventArgs e)
+    {
+        if (ReferenceEquals(e.OriginalSource, TitleBarGrid)) EndTitleBarDrag();
+    }
+
+    private void EndTitleBarDrag()
+    {
+        _dragStartScreen = null;
+        _windowDragging = false;
+        if (Mouse.Captured == TitleBarGrid) Mouse.Capture(null);
     }
 
     private void Minimize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
@@ -245,6 +298,16 @@ public partial class MainWindow : LiquidGlassWindow
         if (WindowFrame == null || BackdropArt == null) return;
         WindowFrame.Background = enabled ? Brushes.Transparent : (Brush)FindResource("WindowBg");
         BackdropArt.Visibility = enabled ? Visibility.Collapsed : Visibility.Visible;
+        if (enabled && _vm.LiquidGlassOn)
+        {
+            var tint = new LinearGradientBrush(
+                Color.FromArgb(0xCC, 0x29, 0x1A, 0x24),
+                Color.FromArgb(0xB8, 0x16, 0x0D, 0x18), 90);
+            tint.Freeze();
+            Resources["LgDesktopTint"] = tint;
+        }
+        else Resources.Remove("LgDesktopTint");
+        if (IsLoaded) GlassBackdrop.SetSource(enabled ? null : BackdropArt);
         WindowFrame.BorderBrush = enabled
             ? new SolidColorBrush(Color.FromArgb(0x55, 0xFF, 0xE5, 0x7F))
             : new SolidColorBrush(Color.FromArgb(0x33, 0xFF, 0xE5, 0x7F));

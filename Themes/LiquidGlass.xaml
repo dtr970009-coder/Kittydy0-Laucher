@@ -7,6 +7,8 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:c="clr-namespace:KittyDy0Launcher.Controls">
 
+    <SolidColorBrush x:Key="LgDesktopTint" Color="Transparent"/>
+
     <!-- ===== Bề mặt kính nhiều lớp ===== -->
     <Style TargetType="{x:Type c:GlassSurface}">
         <Setter Property="Template">
@@ -18,6 +20,8 @@
                                 Background="{DynamicResource LgShadowCaster}" Effect="{DynamicResource LgShadow}"/>
                         <!-- thấu kính khúc xạ: shader bẻ cong ảnh nền ở vành kính (chỉ khi HasDispersion) -->
                         <c:GlassLens x:Name="Lens" CornerRadius="{TemplateBinding RenderRadius}"/>
+                        <!-- Giữ nền kính đủ tương phản khi nhìn xuyên xuống desktop. -->
+                        <Border CornerRadius="{TemplateBinding RenderRadius}" Background="{DynamicResource LgDesktopTint}"/>
                         <!-- nền kính + viền phản chiếu -->
                         <Border x:Name="Body" CornerRadius="{TemplateBinding RenderRadius}" BorderThickness="1"
                                 Background="{DynamicResource LgFill}" BorderBrush="{DynamicResource LgEdge}"/>

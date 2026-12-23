@@ -35,7 +35,6 @@ public partial class MainViewModel : ObservableObject
     private readonly ElyByAuth _ely = new();
     private readonly PortalNewsService _newsService = new();
     private readonly SunriseService _sunriseService = new();
-    private readonly HorizonRustService _horizonRustService = new();
     private int _sunriseBuildLoadStamp;
     private string _msAccountUuid = "";
     private int _playerHeadRequestId;
@@ -1297,16 +1296,6 @@ public partial class MainViewModel : ObservableObject
 
             AppendLog($"[Rust] API đồ họa được chọn cho lần chạy này: {selectedGraphicsMode.Value}.");
 
-            if (CurrentAuth == AuthMode.Microsoft)
-            {
-                if (_ms == null)
-                    throw new AuthException("Đăng nhập Microsoft không khả dụng. Xem tab Nhật ký.");
-                SunriseStatus = "Đang làm mới phiên Microsoft từ tài khoản KittyDy0...";
-                var resolved = await ResolveSessionAsync(offlineName, _cts.Token);
-                microsoftSession = resolved.Session;
-                offlineName = microsoftSession.Username ?? offlineName;
-            }
-
             var graphicsSettings = _config.RustGraphicsSettings!;
             var requestedMode = selectedGraphicsMode!.Value;
             var hasAlternativeConfig =
@@ -1335,11 +1324,21 @@ public partial class MainViewModel : ObservableObject
             if (requestedMode == GraphicsMode.Vulkan && !vulkanAvailable)
             {
                 // Explicit Vulkan is a user override: warn, but do not block the launch.
-                AppendLog($"[Rust] CẢNH BÁO: đã ép Vulkan nhưng probe không tìm thấy Vulkan ({vulkanReason}). Tiếp tục thử khởi chạy Horizon.");
+                AppendLog($"[Rust] CẢNH BÁO: đã ép Vulkan nhưng probe không tìm thấy Vulkan ({vulkanReason}). Tiếp tục thử khởi chạy Sunrise.");
             }
 
             if (effectiveMode == GraphicsMode.Vanilla)
             {
+                if (CurrentAuth == AuthMode.Microsoft)
+                {
+                    if (_ms == null)
+                        throw new AuthException("Đăng nhập Microsoft không khả dụng. Xem tab Nhật ký.");
+                    SunriseStatus = "Đang làm mới phiên Microsoft từ tài khoản KittyDy0...";
+                    var resolved = await ResolveSessionAsync(offlineName, _cts.Token);
+                    microsoftSession = resolved.Session;
+                    offlineName = microsoftSession.Username ?? offlineName;
+                }
+
                 AppendLog("[Rust] Đang chạy Minecraft Java thường bằng GameRunner thay cho Horizon.");
                 SunriseStatus = requestedMode == GraphicsMode.Auto
                     ? "Vulkan không khả dụng và chưa cấu hình Alternative. Đang chạy Minecraft Java 26.3..."
@@ -1397,31 +1396,45 @@ public partial class MainViewModel : ObservableObject
             if (string.IsNullOrWhiteSpace(inst.SunriseProfileName))
                 inst.SunriseProfileName = $"KittyDy0-{inst.Id}";
 
-            var alternativeArgs = effectiveMode == GraphicsMode.Alternative
-                ? graphicsSettings.AlternativeArgs
-                : null;
-            var build = await _horizonRustService.EnsureReadyAsync(
-                inst,
-                offlineName,
-                microsoftSession != null,
-                AppendLog,
-                message => SunriseStatus = message,
-                alternativeArgs,
-                _cts.Token);
+            // Sunrise downloads its official portable launcher on a clean machine.
+            // Sunrise manages its own Microsoft sign-in and game resources.
+            var path = SunriseService.FindManagedLauncher();
+            if (path == null)
+            {
+                SunriseStatus = "Đang tải Sunrise portable chính thức...";
+                path = await _sunriseService.DownloadPortableLauncherAsync(AppendLog, _cts.Token);
+            }
 
-            inst.SunriseBuildTag = build;
+            inst.SunriseLauncherPath = path;
+            IsSunriseLauncherInstalled = true;
+            var account = await _sunriseService.GetAccountStatusAsync(path, _cts.Token);
+            if (!account.OwnsMinecraftJava)
+            {
+                if (!account.SignInConfigured)
+                    throw new InvalidOperationException("Sunrise chưa được cấu hình đăng nhập Microsoft. Hãy cập nhật Sunrise portable.");
+                SunriseStatus = "Cần đăng nhập Microsoft trong Sunrise...";
+                await _sunriseService.SignInAsync(path, ShowSunriseVerificationCode, AppendLog, _cts.Token);
+                account = await _sunriseService.GetAccountStatusAsync(path, _cts.Token);
+                if (!account.OwnsMinecraftJava)
+                    throw new InvalidOperationException("Tài khoản Sunrise chưa được xác nhận sở hữu Minecraft Java.");
+            }
+
+            var builds = await _sunriseService.GetBuildsAsync(path, _cts.Token);
+            var build = builds.FirstOrDefault(b => string.Equals(b.Tag, inst.SunriseBuildTag, StringComparison.OrdinalIgnoreCase))
+                ?? builds.FirstOrDefault(b => b.Channel == "Stable" && b.IsAvailable)
+                ?? builds.FirstOrDefault(b => b.IsAvailable)
+                ?? throw new InvalidOperationException("Không tìm thấy build Sunrise cho Windows.");
+            SunriseStatus = $"Đang tải và chuẩn bị Sunrise {build.Tag}...";
+            await _sunriseService.InstallAndSelectBuildAsync(
+                path, build.Tag, inst.SunriseProfileName, AppendLog, ShowSunriseVerificationCode, _cts.Token);
+            inst.SunriseBuildTag = build.Tag;
             inst.IsInstalled = true;
             FlushSave();
             Progress = 90;
-
-            SunriseStatus = microsoftSession != null
-                ? "Đã xác nhận phiên Microsoft. Đang mở Minecraft Rust..."
-                : "Đang mở Minecraft Rust bằng tài khoản Offline...";
-            AppendLog($"=== Chạy Minecraft Rust {build} · {offlineName} [{(microsoftSession != null ? "Microsoft" : "Offline")}] ===");
-
-            var process = _horizonRustService.StartGame(
-                inst, offlineName, microsoftSession, graphicsSettings,
-                effectiveMode == GraphicsMode.Alternative, AppendLog);
+            SunriseStatus = "Đang mở Minecraft Rust...";
+            AppendLog($"=== Chạy Minecraft Rust {build.Tag} ===");
+            var process = _sunriseService.StartGame(path, inst.SunriseProfileName, AppendLog,
+                effectiveMode == GraphicsMode.Alternative ? graphicsSettings : null);
             _game = process;
             inst.LastPlayed = DateTime.Now;
             _dirty.Add(inst);
@@ -1429,8 +1442,8 @@ public partial class MainViewModel : ObservableObject
 
             IsGameRunning = true;
             Progress = 100;
-            StatusText = $"Minecraft Rust {build} đang chạy.";
-            SunriseStatus = $"Đang chơi · {build} · {(microsoftSession != null ? "Microsoft" : "Offline")}";
+            StatusText = $"Minecraft Rust {build.Tag} đang chạy.";
+            SunriseStatus = $"Đang chơi · {build.Tag} · Sunrise";
             GameStateChanged?.Invoke(true);
             process.Exited += (_, _) => Ui(() => OnGameExited(process));
             if (process.HasExited) OnGameExited(process);

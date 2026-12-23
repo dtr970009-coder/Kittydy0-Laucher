@@ -846,7 +846,7 @@ public sealed class HorizonRustService
         }
     }
 
-    private static void ApplyAlternativeEnvironment(
+    internal static void ApplyAlternativeEnvironment(
         ProcessStartInfo info,
         string? environmentText,
         Action<string>? log)

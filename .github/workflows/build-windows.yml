@@ -75,7 +75,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) {
             throw "Inno Setup failed with exit code $LASTEXITCODE"
           }
-          if (-not (Test-Path 'Output\KittyDy0Launcher-Setup-6.0.2.exe')) {
+          if (-not (Test-Path 'Output\KittyDy0Launcher-Setup-6.0.3.exe')) {
             throw 'Installer output was not created.'
           }
 
@@ -93,5 +93,5 @@ jobs:
           name: KittyDy0Launcher-Windows-x64
           if-no-files-found: error
           path: |
-            Output/KittyDy0Launcher-Setup-6.0.2.exe
+            Output/KittyDy0Launcher-Setup-6.0.3.exe
             publish/KittyDy0Launcher.exe

@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:c="clr-namespace:KittyDy0Launcher.Controls"
-        Title="KittyDy0 Launcher 6.0.2" Icon="Assets/icon.png" Width="1100" Height="680"
+        Title="KittyDy0 Launcher 6.0.3" Icon="Assets/icon.png" Width="1100" Height="680"
         MinWidth="940" MinHeight="600"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         ResizeMode="CanResize" WindowStartupLocation="CenterScreen"
@@ -260,13 +260,6 @@
                         </Border>
                         <TextBlock Text="KittyDy0 Launcher" Margin="10,0,0,0" VerticalAlignment="Center"
                                    FontFamily="{StaticResource HeadFont}" FontWeight="ExtraBold" FontSize="17"/>
-                        <Border Width="30" Height="30" Margin="9,0,0,0" CornerRadius="8"
-                                BorderBrush="#99FFE57F" BorderThickness="1" Padding="1"
-                                Visibility="{Binding HasPlayerHead, Converter={StaticResource BoolToVis}}">
-                            <Border.Background>
-                                <ImageBrush ImageSource="{Binding PlayerHeadImage}" Stretch="UniformToFill"/>
-                            </Border.Background>
-                        </Border>
                     </StackPanel>
 
                     <!-- Menu dạng pill với thanh vàng trượt -->
@@ -364,10 +357,33 @@
                                 <TextBox Margin="0,10,0,0" Style="{StaticResource PillTextBox}" MaxLength="16"
                                          Text="{Binding PlayerName, UpdateSourceTrigger=PropertyChanged}"
                                          Visibility="{Binding IsOfflineMode, Converter={StaticResource BoolToVis}}"/>
+                                <StackPanel Orientation="Horizontal" Margin="6,10,0,0"
+                                            Visibility="{Binding HasHomePlayerName, Converter={StaticResource BoolToVis}}">
+                                    <Border Width="36" Height="36" CornerRadius="6" ClipToBounds="True"
+                                            BorderBrush="#99FFE57F" BorderThickness="1" Margin="0,0,10,0"
+                                            Visibility="{Binding HasPlayerHead, Converter={StaticResource BoolToVis}}">
+                                        <Image Source="{Binding PlayerHeadImage}" Stretch="Uniform"
+                                               RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+                                    </Border>
+                                    <TextBlock Text="{Binding HomePlayerName}" VerticalAlignment="Center"
+                                               FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource SunBrush}"/>
+                                </StackPanel>
                                 <TextBlock Margin="6,8,0,0" FontSize="12" TextWrapping="Wrap"
-                                           Foreground="{StaticResource SunBrush}"
-                                           Text="{Binding HomeAccountText}"
-                                           Visibility="{Binding IsOnlineMode, Converter={StaticResource BoolToVis}}"/>
+                                           Foreground="{StaticResource SunBrush}" Text="{Binding HomeAccountText}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasHomePlayerName}" Value="True">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding IsOfflineMode}" Value="True">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
 
                                 <TextBlock Text="Instance" Style="{StaticResource Label}"/>
                                 <ComboBox Style="{StaticResource PillComboBox}"
@@ -1394,10 +1410,10 @@
                                         <c:LiquidGlassToggle Margin="0,12,0,0" Content="Khúc xạ thật (bẻ cong ảnh nền ở viền kính)"
                                                              IsChecked="{Binding Refraction, Mode=TwoWay}" IsEnabled="{Binding RefractionAvailable}"/>
                                         <TextBlock Margin="0,12,0,0" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"
-                                                   Text="Ảnh nền càng nhiều chi tiết thì khúc xạ càng rõ. Ảnh chỉ hiện ở chế độ Liquid Glass."/>
+                                                   Text="Ảnh nền mặc định được nhúng sẵn. Bạn có thể chọn ảnh khác hoặc quay về nền mặc định."/>
                                         <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                                             <c:LiquidGlassButton Content="Chọn ảnh nền" Padding="18,8" FontSize="13" Command="{Binding ChooseBackgroundCommand}"/>
-                                            <c:LiquidGlassButton Content="Xóa ảnh nền" Margin="8,0,0,0" Padding="18,8" FontSize="13"
+                                            <c:LiquidGlassButton Content="Dùng nền mặc định" Margin="8,0,0,0" Padding="18,8" FontSize="13"
                                                                  Command="{Binding ClearBackgroundCommand}"/>
                                         </StackPanel>
                                     </StackPanel>

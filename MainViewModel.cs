@@ -86,6 +86,15 @@ public partial class MainViewModel : ObservableObject
 
     public bool HasPlayerHead => PlayerHeadImage != null;
 
+    public string HomePlayerName => CurrentAuth switch
+    {
+        AuthMode.Microsoft => MsAccountName,
+        AuthMode.ElyBy => ElyAccountName,
+        _ => ""
+    };
+
+    public bool HasHomePlayerName => !string.IsNullOrWhiteSpace(HomePlayerName);
+
     // ----- Tích hợp Windows -----
     [ObservableProperty] private bool mrpackAssociated;
 
@@ -159,6 +168,17 @@ public partial class MainViewModel : ObservableObject
         catch { return null; }
     }
 
+    private static ImageSource? LoadDefaultBackground()
+    {
+        try
+        {
+            var image = new BitmapImage(new Uri("pack://application:,,,/Assets/default-background.jpg"));
+            image.Freeze();
+            return image;
+        }
+        catch { return null; }
+    }
+
     [RelayCommand]
     private void ChooseBackground()
     {
@@ -177,8 +197,8 @@ public partial class MainViewModel : ObservableObject
     {
         _config.BackgroundImage = "";
         _config.Save();
-        BackgroundImage = null;
-        StatusText = "Đã xóa ảnh nền.";
+        BackgroundImage = LoadDefaultBackground();
+        StatusText = "Đã dùng ảnh nền mặc định.";
     }
 
     partial void OnReduceMotionChanged(bool value)
@@ -373,18 +393,24 @@ public partial class MainViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsOfflineMode))]
     [NotifyPropertyChangedFor(nameof(IsOnlineMode))]
     [NotifyPropertyChangedFor(nameof(HomeAccountText))]
+    [NotifyPropertyChangedFor(nameof(HomePlayerName))]
+    [NotifyPropertyChangedFor(nameof(HasHomePlayerName))]
     private string authLabel = "Offline";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsMicrosoftSignedIn))]
     [NotifyPropertyChangedFor(nameof(IsMicrosoftSignedOut))]
     [NotifyPropertyChangedFor(nameof(HomeAccountText))]
+    [NotifyPropertyChangedFor(nameof(HomePlayerName))]
+    [NotifyPropertyChangedFor(nameof(HasHomePlayerName))]
     private string msAccountName = "";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsElySignedIn))]
     [NotifyPropertyChangedFor(nameof(IsElySignedOut))]
     [NotifyPropertyChangedFor(nameof(HomeAccountText))]
+    [NotifyPropertyChangedFor(nameof(HomePlayerName))]
+    [NotifyPropertyChangedFor(nameof(HasHomePlayerName))]
     private string elyAccountName = "";
 
     [ObservableProperty] private string elyUser = "";
@@ -563,7 +589,7 @@ public partial class MainViewModel : ObservableObject
         }
         // Khi có lỗi chưa xử lý lúc đang bật khúc xạ, App tắt hiệu ứng này; đồng bộ lại công tắc và cấu hình
         ThemeManager.RefractionForcedOff += () => Application.Current.Dispatcher.Invoke(() => { Refraction = false; });
-        BackgroundImage = LoadImage(_config.BackgroundImage);
+        BackgroundImage = LoadImage(_config.BackgroundImage) ?? LoadDefaultBackground();
         LiquidGlassOn = _config.LiquidGlass;   // ThemeManager đã nạp skin từ App.OnStartup
         ReduceMotion = _config.ReduceMotion;
         AuthLabel = AuthModeLabels[(int)_config.AuthMode];
@@ -605,7 +631,10 @@ public partial class MainViewModel : ObservableObject
         if (CurrentAuth == AuthMode.ElyBy && _ely.Account is { } savedEly)
             _ = LoadPlayerHeadAsync(savedEly.Uuid, savedEly.Username);
         else if (CurrentAuth == AuthMode.Microsoft)
+        {
+            if (IsMicrosoftSignedIn) PlayerHeadImage = CreateDefaultPlayerHead();
             _ = RestoreMicrosoftAsync();
+        }
         _ = RefreshNewsAsync();
     }
 
@@ -623,6 +652,7 @@ public partial class MainViewModel : ObservableObject
         if (_loading) return;
         _config.AuthMode = CurrentAuth;
         _config.Save();
+        ClearPlayerHead();
 
         if (CurrentAuth == AuthMode.Microsoft)
             _ = RestoreMicrosoftAsync();
@@ -2572,7 +2602,7 @@ public partial class MainViewModel : ObservableObject
         try
         {
             var s = await _ms.TrySilentAsync();
-            if (s != null && !string.IsNullOrEmpty(s.Username))
+            if (CurrentAuth == AuthMode.Microsoft && s != null && !string.IsNullOrEmpty(s.Username))
             {
                 MsAccountName = s.Username;
                 _msAccountUuid = s.UUID ?? "";
@@ -2586,7 +2616,8 @@ public partial class MainViewModel : ObservableObject
     private async Task LoadPlayerHeadAsync(string? uuid, string? username)
     {
         var requestId = Interlocked.Increment(ref _playerHeadRequestId);
-        PlayerHeadImage = null;
+        var isEly = CurrentAuth == AuthMode.ElyBy;
+        PlayerHeadImage = !string.IsNullOrWhiteSpace(username) ? CreateDefaultPlayerHead() : null;
 
         var identifier = !string.IsNullOrWhiteSpace(uuid) &&
             Regex.IsMatch(uuid, @"^(?:[0-9a-fA-F]{32}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$")
@@ -2596,13 +2627,18 @@ public partial class MainViewModel : ObservableObject
 
         try
         {
-            var url = "https://mc-heads.net/avatar/" + Uri.EscapeDataString(identifier) + "/64";
+            var url = isEly
+                ? "https://skinsystem.ely.by/skins/" + Uri.EscapeDataString(username ?? identifier) + ".png"
+                : "https://mc-heads.net/avatar/" + Uri.EscapeDataString(identifier) + "/64";
             using var response = await PlayerHeadHttp.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
             response.EnsureSuccessStatusCode();
 
             var finalUri = response.RequestMessage?.RequestUri;
             if (finalUri == null || finalUri.Scheme != Uri.UriSchemeHttps ||
-                !finalUri.Host.Equals("mc-heads.net", StringComparison.OrdinalIgnoreCase))
+                !(isEly
+                    ? finalUri.Host.Equals("ely.by", StringComparison.OrdinalIgnoreCase) ||
+                      finalUri.Host.EndsWith(".ely.by", StringComparison.OrdinalIgnoreCase)
+                    : finalUri.Host.Equals("mc-heads.net", StringComparison.OrdinalIgnoreCase)))
                 return;
             if (response.Content.Headers.ContentLength is > 1_000_000) return;
 
@@ -2619,12 +2655,50 @@ public partial class MainViewModel : ObservableObject
             bitmap.Freeze();
 
             if (requestId == Volatile.Read(ref _playerHeadRequestId) && CurrentAuth != AuthMode.Offline)
-                PlayerHeadImage = bitmap;
+                PlayerHeadImage = isEly ? RenderSkinHead(bitmap) : bitmap;
         }
         catch
         {
             // Nếu dịch vụ skin không phản hồi, ẩn avatar và giữ nguyên trạng thái đăng nhập.
         }
+    }
+
+    private static ImageSource RenderSkinHead(BitmapSource skin)
+    {
+        if (skin.PixelWidth < 64 || skin.PixelHeight < 32) return CreateDefaultPlayerHead();
+        int scale = skin.PixelWidth / 64;
+        var face = new CroppedBitmap(skin, new Int32Rect(8 * scale, 8 * scale, 8 * scale, 8 * scale));
+        var hat = new CroppedBitmap(skin, new Int32Rect(40 * scale, 8 * scale, 8 * scale, 8 * scale));
+        var visual = new DrawingVisual();
+        RenderOptions.SetBitmapScalingMode(visual, BitmapScalingMode.NearestNeighbor);
+        using (var dc = visual.RenderOpen())
+        {
+            dc.DrawImage(face, new Rect(0, 0, 64, 64));
+            dc.DrawImage(hat, new Rect(0, 0, 64, 64));
+        }
+        var result = new RenderTargetBitmap(64, 64, 96, 96, PixelFormats.Pbgra32);
+        result.Render(visual);
+        result.Freeze();
+        return result;
+    }
+
+    private static ImageSource CreateDefaultPlayerHead()
+    {
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen())
+        {
+            dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(165, 112, 76)), null, new Rect(0, 0, 64, 64));
+            dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(66, 43, 29)), null, new Rect(0, 0, 64, 16));
+            dc.DrawRectangle(Brushes.White, null, new Rect(8, 28, 16, 8));
+            dc.DrawRectangle(Brushes.White, null, new Rect(40, 28, 16, 8));
+            dc.DrawRectangle(Brushes.SlateBlue, null, new Rect(16, 28, 8, 8));
+            dc.DrawRectangle(Brushes.SlateBlue, null, new Rect(40, 28, 8, 8));
+            dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(106, 66, 45)), null, new Rect(24, 48, 16, 8));
+        }
+        var result = new RenderTargetBitmap(64, 64, 96, 96, PixelFormats.Pbgra32);
+        result.Render(visual);
+        result.Freeze();
+        return result;
     }
 
     private void ClearPlayerHead()
@@ -2651,7 +2725,8 @@ public partial class MainViewModel : ObservableObject
             _msAccountUuid = s.UUID ?? "";
             _config.MicrosoftName = MsAccountName;
             _config.Save();
-            await LoadPlayerHeadAsync(_msAccountUuid, MsAccountName);
+            if (CurrentAuth == AuthMode.Microsoft)
+                await LoadPlayerHeadAsync(_msAccountUuid, MsAccountName);
             AuthMessage = $"Đã đăng nhập Microsoft: {MsAccountName}";
         }
         catch (Exception ex)

@@ -8,10 +8,10 @@
     <UseWPF>true</UseWPF>
     <RootNamespace>KittyDy0Launcher</RootNamespace>
     <AssemblyName>KittyDy0Launcher</AssemblyName>
-    <Version>6.0.2</Version>
-    <AssemblyVersion>6.0.2.0</AssemblyVersion>
-    <FileVersion>6.0.2.0</FileVersion>
-    <InformationalVersion>6.0.2</InformationalVersion>
+    <Version>6.0.3</Version>
+    <AssemblyVersion>6.0.3.0</AssemblyVersion>
+    <FileVersion>6.0.3.0</FileVersion>
+    <InformationalVersion>6.0.3</InformationalVersion>
     <Product>KittyDy0 Launcher</Product>
     <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
   </PropertyGroup>
@@ -32,6 +32,7 @@
     <Using Include="System.Net.Http" />
     <Resource Include="Fonts\*.ttf" />
     <Resource Include="Assets\icon.png" />
+    <Resource Include="Assets\default-background.jpg" />
   </ItemGroup>
 
 </Project>

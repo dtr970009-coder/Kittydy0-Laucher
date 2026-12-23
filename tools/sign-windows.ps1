@@ -31,7 +31,7 @@ try {
 
     $filesToSign = @(
         'publish\KittyDy0Launcher.exe',
-        'Output\KittyDy0Launcher-Setup-6.0.2.exe'
+        'Output\KittyDy0Launcher-Setup-6.0.3.exe'
     )
 
     foreach ($file in $filesToSign) {

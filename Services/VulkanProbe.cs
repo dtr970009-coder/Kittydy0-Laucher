@@ -84,7 +84,7 @@ public static class VulkanProbe
             var createResult = VkCreateInstance(ref createInfo, IntPtr.Zero, out instance);
             if (createResult != VkSuccess || instance == IntPtr.Zero)
             {
-                reason = $"vkCreateInstance thất bại (VkResult {createResult}).";
+                reason = $"vkCreateInstance thất bại ({DescribeResult(createResult)}).";
                 return false;
             }
 
@@ -92,7 +92,7 @@ public static class VulkanProbe
             var enumerateResult = VkEnumeratePhysicalDevices(instance, ref deviceCount, IntPtr.Zero);
             if (enumerateResult != VkSuccess)
             {
-                reason = $"vkEnumeratePhysicalDevices thất bại (VkResult {enumerateResult}).";
+                reason = $"vkEnumeratePhysicalDevices thất bại ({DescribeResult(enumerateResult)}).";
                 return false;
             }
 
@@ -133,5 +133,27 @@ public static class VulkanProbe
                 catch { /* probe không được làm sập launcher khi driver lỗi lúc giải phóng */ }
             }
         }
+    }
+
+    private static string DescribeResult(int result)
+    {
+        var name = result switch
+        {
+            -1 => "VK_ERROR_OUT_OF_HOST_MEMORY",
+            -2 => "VK_ERROR_OUT_OF_DEVICE_MEMORY",
+            -3 => "VK_ERROR_INITIALIZATION_FAILED",
+            -4 => "VK_ERROR_DEVICE_LOST",
+            -5 => "VK_ERROR_MEMORY_MAP_FAILED",
+            -6 => "VK_ERROR_LAYER_NOT_PRESENT",
+            -7 => "VK_ERROR_EXTENSION_NOT_PRESENT",
+            -8 => "VK_ERROR_FEATURE_NOT_PRESENT",
+            -9 => "VK_ERROR_INCOMPATIBLE_DRIVER",
+            -10 => "VK_ERROR_TOO_MANY_OBJECTS",
+            -11 => "VK_ERROR_FORMAT_NOT_SUPPORTED",
+            -12 => "VK_ERROR_FRAGMENTED_POOL",
+            -13 => "VK_ERROR_UNKNOWN",
+            _ => "VK_RESULT_UNKNOWN"
+        };
+        return $"{name} (VkResult {result})";
     }
 }

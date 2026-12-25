@@ -1,9 +1,10 @@
-# KittyDy0 Launcher 6.0.5
+# KittyDy0 Launcher 6.0.6
 
 ## Minecraft Rust (Sunrise/Horizon)
 - Tab Instance -> `+ Rust` -> `TẢI & CHƠI MINECRAFT RUST`.
 - Với tài khoản **Offline**, KittyDy0 dùng Horizon CLI đi kèm launcher. Chế độ này không yêu cầu đăng nhập Microsoft và dùng tên Offline trong tab Tài khoản.
 - Với tài khoản **Ely.by**, launcher giữ ảnh skin và tên Ely.by trên trang chủ, rồi dùng chính nickname đó làm tên Offline khi chạy Horizon. Token Ely.by không được chuyển cho game Rust.
+- Nhật ký đồ họa ghi tên lỗi Vulkan đầy đủ, ví dụ `VK_ERROR_INITIALIZATION_FAILED` cho `VkResult -3`.
 - Tài khoản Offline chạy chơi đơn, LAN và máy chủ cho phép Offline. Máy chủ yêu cầu tài khoản online cần tài khoản Microsoft sở hữu Minecraft Java.
 - Offline lần đầu cần Minecraft Java 26.3 đã cài và mở một lần trên máy để có đủ tệp game. KittyDy0 chuẩn bị Horizon từ các tệp đó.
 - Với tài khoản **Microsoft**, KittyDy0 dùng Sunrise portable chính thức, tự tải và kiểm tra SHA-256. Lần đầu cần xác nhận tài khoản sở hữu Minecraft Java.

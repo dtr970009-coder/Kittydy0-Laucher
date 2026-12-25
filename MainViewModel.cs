@@ -4,7 +4,9 @@ using System.Windows.Media;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Net;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Threading;
@@ -1420,13 +1422,27 @@ public partial class MainViewModel : ObservableObject
             // The official Sunrise desktop launcher requires an owned Microsoft
             // account. Offline Rust play uses the bundled headless Horizon CLI,
             // which consumes KittyDy0's selected offline name directly.
-            if (CurrentAuth == AuthMode.Offline)
+            if (CurrentAuth is AuthMode.Offline or AuthMode.ElyBy)
             {
                 rustPreparationStarted = true;
-                SunriseStatus = "Đang chuẩn bị Horizon Rust cho tài khoản Offline...";
+                var rustPlayerName = offlineName;
+                var usesElyName = CurrentAuth == AuthMode.ElyBy;
+                if (usesElyName)
+                {
+                    rustPlayerName = _ely.Account?.Username ?? "";
+                    if (string.IsNullOrWhiteSpace(rustPlayerName))
+                        throw new AuthException("Chưa đăng nhập Ely.by. Vào tab Tài khoản để đăng nhập trước khi chạy Rust.");
+                    if (!Regex.IsMatch(rustPlayerName, "^[A-Za-z0-9_]{3,16}$"))
+                        throw new AuthException("Tên Ely.by phải dài 3–16 ký tự, chỉ dùng chữ, số hoặc dấu gạch dưới để chạy Rust Offline.");
+                    AppendLog($"[Rust] Dùng tên Ely.by {rustPlayerName} làm tên Offline cho Horizon. Token Ely.by không được chuyển vào game Rust.");
+                }
+
+                SunriseStatus = usesElyName
+                    ? "Đang chuẩn bị Horizon Rust bằng tên Ely.by ở chế độ Offline..."
+                    : "Đang chuẩn bị Horizon Rust cho tài khoản Offline...";
                 var buildTag = await _horizonRustService.EnsureReadyAsync(
                     instance: inst,
-                    playerName: offlineName,
+                    playerName: rustPlayerName,
                     microsoft: false,
                     log: AppendLog,
                     status: message => Ui(() => SunriseStatus = message),
@@ -1441,7 +1457,7 @@ public partial class MainViewModel : ObservableObject
                 AppendLog($"=== Chạy Minecraft Rust {buildTag} · Offline ===");
                 var offlineProcess = _horizonRustService.StartGame(
                     instance: inst,
-                    offlineName: offlineName,
+                    offlineName: rustPlayerName,
                     microsoftSession: null,
                     graphicsSettings: graphicsSettings,
                     useAlternative: effectiveMode == GraphicsMode.Alternative,
@@ -1452,17 +1468,17 @@ public partial class MainViewModel : ObservableObject
                 FlushSave();
                 IsGameRunning = true;
                 Progress = 100;
-                StatusText = $"Minecraft Rust {buildTag} đang chạy Offline.";
-                SunriseStatus = $"Đang chơi · {buildTag} · Offline";
+                StatusText = usesElyName
+                    ? $"Minecraft Rust {buildTag} đang chạy bằng tên Ely.by ở chế độ Offline."
+                    : $"Minecraft Rust {buildTag} đang chạy Offline.";
+                SunriseStatus = usesElyName
+                    ? $"Đang chơi · {buildTag} · Ely.by Offline"
+                    : $"Đang chơi · {buildTag} · Offline";
                 GameStateChanged?.Invoke(true);
                 offlineProcess.Exited += (_, _) => Ui(() => OnGameExited(offlineProcess));
                 if (offlineProcess.HasExited) OnGameExited(offlineProcess);
                 return;
             }
-
-            if (CurrentAuth == AuthMode.ElyBy)
-                throw new InvalidOperationException(
-                    "Minecraft Rust/Horizon chỉ hỗ trợ Microsoft hoặc Offline. Chọn Minecraft thường để dùng đăng nhập Ely.by.");
 
             SunriseStatus = "Đang kiểm tra engine Minecraft Rust...";
             StatusText = "Đang chuẩn bị Minecraft Rust...";
@@ -2671,41 +2687,98 @@ public partial class MainViewModel : ObservableObject
 
         try
         {
-            var url = isEly
-                ? "https://skinsystem.ely.by/skins/" + Uri.EscapeDataString(username ?? identifier) + ".png"
-                : "https://mc-heads.net/avatar/" + Uri.EscapeDataString(identifier) + "/64";
-            using var response = await PlayerHeadHttp.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
-            response.EnsureSuccessStatusCode();
+            BitmapSource? bitmap;
+            if (isEly)
+            {
+                var skinName = username ?? identifier;
+                bitmap = await DownloadPlayerSkinAsync(
+                    new Uri("https://skinsystem.ely.by/skins/" + Uri.EscapeDataString(skinName) + ".png"),
+                    elySkin: true);
+                if (bitmap == null)
+                {
+                    var textureUrl = await GetElySkinTextureUrlAsync(skinName);
+                    if (textureUrl != null)
+                        bitmap = await DownloadPlayerSkinAsync(textureUrl, elySkin: true);
+                }
 
-            var finalUri = response.RequestMessage?.RequestUri;
-            if (finalUri == null || finalUri.Scheme != Uri.UriSchemeHttps ||
-                !(isEly
-                    ? finalUri.Host.Equals("ely.by", StringComparison.OrdinalIgnoreCase) ||
-                      finalUri.Host.EndsWith(".ely.by", StringComparison.OrdinalIgnoreCase)
-                    : finalUri.Host.Equals("mc-heads.net", StringComparison.OrdinalIgnoreCase)))
-                return;
-            if (response.Content.Headers.ContentLength is > 1_000_000) return;
+                if (bitmap == null)
+                {
+                    AppendLog($"[Skin] API Ely.by chưa trả skin cho {skinName}; đang giữ ảnh đầu mặc định.");
+                    return;
+                }
+            }
+            else
+            {
+                var url = new Uri("https://mc-heads.net/avatar/" + Uri.EscapeDataString(identifier) + "/64");
+                bitmap = await DownloadPlayerSkinAsync(url, elySkin: false);
+                if (bitmap == null) return;
+            }
 
-            var bytes = await response.Content.ReadAsByteArrayAsync();
-            if (bytes.Length is 0 or > 1_000_000) return;
-
-            using var stream = new MemoryStream(bytes);
-            var bitmap = new BitmapImage();
-            bitmap.BeginInit();
-            bitmap.CacheOption = BitmapCacheOption.OnLoad;
-            bitmap.DecodePixelWidth = 64;
-            bitmap.StreamSource = stream;
-            bitmap.EndInit();
-            bitmap.Freeze();
-
-            if (requestId == Volatile.Read(ref _playerHeadRequestId) && CurrentAuth != AuthMode.Offline)
+            if (requestId == Volatile.Read(ref _playerHeadRequestId) &&
+                CurrentAuth == (isEly ? AuthMode.ElyBy : AuthMode.Microsoft))
                 PlayerHeadImage = isEly ? RenderSkinHead(bitmap) : bitmap;
+
+            if (isEly) AppendLog($"[Skin] Đã tải skin Ely.by cho {username}.");
         }
-        catch
+        catch (Exception ex)
         {
-            // Nếu dịch vụ skin không phản hồi, ẩn avatar và giữ nguyên trạng thái đăng nhập.
+            AppendLog($"[Skin] Tải skin thất bại cho {username}: {ex.Message}");
         }
     }
+
+    private static async Task<Uri?> GetElySkinTextureUrlAsync(string username)
+    {
+        var url = "https://skinsystem.ely.by/textures/" + Uri.EscapeDataString(username);
+        using var response = await PlayerHeadHttp.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
+        if (response.StatusCode is HttpStatusCode.NoContent or HttpStatusCode.NotFound) return null;
+        response.EnsureSuccessStatusCode();
+        if (response.Content.Headers.ContentLength is > 1_000_000) return null;
+
+        var bytes = await response.Content.ReadAsByteArrayAsync();
+        if (bytes.Length is 0 or > 1_000_000) return null;
+        using var document = JsonDocument.Parse(bytes);
+        if (!document.RootElement.TryGetProperty("SKIN", out var skin) ||
+            !skin.TryGetProperty("url", out var skinUrl) ||
+            skinUrl.ValueKind != JsonValueKind.String ||
+            !Uri.TryCreate(skinUrl.GetString(), UriKind.Absolute, out var uri))
+            return null;
+
+        if (uri.Scheme == Uri.UriSchemeHttp && IsAllowedElySkinHost(uri.Host))
+            uri = new UriBuilder(uri) { Scheme = Uri.UriSchemeHttps, Port = -1 }.Uri;
+        return uri.Scheme == Uri.UriSchemeHttps && IsAllowedElySkinHost(uri.Host) ? uri : null;
+    }
+
+    private static async Task<BitmapSource?> DownloadPlayerSkinAsync(Uri url, bool elySkin)
+    {
+        using var response = await PlayerHeadHttp.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
+        if (response.StatusCode is HttpStatusCode.NoContent or HttpStatusCode.NotFound) return null;
+        response.EnsureSuccessStatusCode();
+
+        var finalUri = response.RequestMessage?.RequestUri;
+        if (finalUri == null || finalUri.Scheme != Uri.UriSchemeHttps ||
+            !(elySkin
+                ? IsAllowedElySkinHost(finalUri.Host)
+                : finalUri.Host.Equals("mc-heads.net", StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidDataException("API skin chuyển hướng sang địa chỉ không được hỗ trợ.");
+        if (response.Content.Headers.ContentLength is > 1_000_000) return null;
+
+        var bytes = await response.Content.ReadAsByteArrayAsync();
+        if (bytes.Length is 0 or > 1_000_000) return null;
+        using var stream = new MemoryStream(bytes);
+        var bitmap = new BitmapImage();
+        bitmap.BeginInit();
+        bitmap.CacheOption = BitmapCacheOption.OnLoad;
+        bitmap.DecodePixelWidth = 64;
+        bitmap.StreamSource = stream;
+        bitmap.EndInit();
+        bitmap.Freeze();
+        return bitmap;
+    }
+
+    private static bool IsAllowedElySkinHost(string host) =>
+        host.Equals("ely.by", StringComparison.OrdinalIgnoreCase) ||
+        host.EndsWith(".ely.by", StringComparison.OrdinalIgnoreCase) ||
+        host.Equals("textures.minecraft.net", StringComparison.OrdinalIgnoreCase);
 
     private static ImageSource RenderSkinHead(BitmapSource skin)
     {

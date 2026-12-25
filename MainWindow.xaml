@@ -591,7 +591,7 @@
                                         <TextBlock Text="Minecraft Rust · Sunrise" FontFamily="{StaticResource HeadFont}"
                                                    FontWeight="ExtraBold" FontSize="22"/>
                                         <TextBlock Margin="0,8,0,14" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"
-                                                   Text="Chạy Minecraft Rust qua Horizon ngay trong KittyDy0. Engine Rust hỗ trợ dùng chung lựa chọn tài khoản ở tab Tài khoản: Microsoft hoặc Offline, không cần đăng nhập lại trong một launcher khác."/>
+                                                   Text="Chạy Minecraft Rust qua Horizon ngay trong KittyDy0. Dùng Microsoft cho máy chủ online, Offline cho chơi đơn/LAN, hoặc chọn Ely.by để giữ tên và skin Ely.by rồi chạy tên đó ở chế độ Offline."/>
                                         <TextBlock Text="Tên instance" Style="{StaticResource Label}"/>
                                         <TextBox Style="{StaticResource PillTextBox}"
                                                  Text="{Binding SelectedInstance.Name, UpdateSourceTrigger=PropertyChanged}"/>
@@ -633,7 +633,7 @@
 
                                         <TextBlock Margin="0,10,0,12" TextWrapping="Wrap"
                                                    Foreground="{StaticResource MutedBrush}"
-                                                   Text="KittyDy0 tự tải build Horizon, chuẩn bị tài nguyên từ Minecraft Java 26.3 đã cài trên máy và mở game. Chế độ Microsoft dùng phiên đăng nhập hiện tại của KittyDy0; Offline dùng tên người chơi đã nhập ở tab Tài khoản."/>
+                                                   Text="KittyDy0 tự tải build Horizon, chuẩn bị tài nguyên từ Minecraft Java 26.3 đã cài trên máy và mở game. Microsoft dùng phiên đăng nhập hiện tại; Offline dùng tên ở tab Tài khoản; Ely.by dùng nickname tài khoản làm tên Offline cho Horizon."/>
                                         <Button Content="TẢI &amp; CHƠI MINECRAFT RUST"
                                                 Style="{StaticResource PrimaryButton}"
                                                 Margin="0,8,0,8" Padding="20,13" FontSize="15"

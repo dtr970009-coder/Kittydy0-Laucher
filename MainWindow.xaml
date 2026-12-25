@@ -412,7 +412,7 @@
 
                                 <Button Content="CHƠI" Margin="0,22,0,0" Style="{StaticResource PrimaryButton}"
                                         Command="{Binding PlayCommand}"/>
-                                <Button Content="Dừng / Hủy" Margin="0,10,0,0" Style="{StaticResource PillButton}"
+                                <Button Content="Dừng tất cả / Hủy" Margin="0,10,0,0" Style="{StaticResource PillButton}"
                                         Padding="22,9" FontSize="13" Command="{Binding StopCommand}"/>
 
                                 <ProgressBar Margin="0,18,0,0" Style="{StaticResource GoldProgress}"

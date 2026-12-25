@@ -32,7 +32,7 @@ try {
     $filesToSign = @(
         'publish\KittyDy0Launcher.exe',
         'publish\sunrise-cli.exe',
-        'Output\KittyDy0Launcher-Setup-6.0.6.exe'
+        'Output\KittyDy0Launcher-Setup-6.0.7.exe'
     )
 
     foreach ($file in $filesToSign) {

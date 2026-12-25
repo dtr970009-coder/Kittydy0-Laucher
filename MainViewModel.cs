@@ -32,7 +32,7 @@ public partial class MainViewModel : ObservableObject
     private bool _logDirty;
     private bool _loading = true;
     private CancellationTokenSource? _cts;
-    private Process? _game;
+    private readonly HashSet<Process> _games = new();
     private readonly MicrosoftAuth? _ms;
     private readonly ElyByAuth _ely = new();
     private readonly PortalNewsService _newsService = new();
@@ -1223,14 +1223,33 @@ public partial class MainViewModel : ObservableObject
 
     // ---------- Chạy game ----------
 
-    private bool CanPlay() => !IsBusy && !IsGameRunning && SelectedInstance != null &&
+    private bool CanPlay() => !IsBusy && SelectedInstance != null &&
         (SelectedInstance.IsSunrise || !IsAuthBusy);
 
     [RelayCommand(CanExecute = nameof(CanPlay))]
     private async Task PlayAsync()
     {
         var inst = SelectedInstance;
-        if (inst == null) return;
+        if (IsBusy || inst == null) return;
+
+        PruneExitedGames();
+        if (_games.Count > 0)
+        {
+            var prompt =
+                $"Hiện có {_games.Count} Minecraft đang chạy.\n\nBạn có muốn mở thêm một Minecraft không?";
+            var owner = Application.Current?.MainWindow;
+            var answer = owner == null
+                ? MessageBox.Show(prompt, "Mở thêm Minecraft", MessageBoxButton.YesNo,
+                    MessageBoxImage.Question, MessageBoxResult.No)
+                : MessageBox.Show(owner, prompt, "Mở thêm Minecraft", MessageBoxButton.YesNo,
+                    MessageBoxImage.Question, MessageBoxResult.No);
+            if (answer != MessageBoxResult.Yes)
+            {
+                StatusText = "Đã hủy mở thêm Minecraft. Game đang chạy vẫn được giữ nguyên.";
+                return;
+            }
+            AppendLog($"[Launcher] Người dùng xác nhận mở thêm Minecraft. Đang chạy {_games.Count} game trước đó.");
+        }
 
         // Minecraft Rust dùng cùng lựa chọn tài khoản Microsoft/Offline của KittyDy0.
         if (inst.IsSunrise)
@@ -1255,20 +1274,15 @@ public partial class MainViewModel : ObservableObject
             var (session, extraJvm) = await ResolveSessionAsync(name, _cts.Token);
             AppendLog($"=== Chạy {inst.Name} ({inst.VersionId}) với tên {session.Username} [{AuthLabel}] ===");
             var proc = await _runner.LaunchAsync(inst, session, extraJvm, _config, Report, _cts.Token);
-            _game = proc;
 
             inst.LastPlayed = DateTime.Now;
             inst.IsInstalled = true;
             _dirty.Add(inst);
             FlushSave();
 
-            IsGameRunning = true;
             Progress = 100;
             StatusText = "Game đang chạy...";
-            GameStateChanged?.Invoke(true);
-
-            proc.Exited += (_, _) => Ui(() => OnGameExited(proc));
-            if (proc.HasExited) OnGameExited(proc);
+            TrackGameProcess(proc);
         }
         catch (OperationCanceledException)
         {
@@ -1289,7 +1303,7 @@ public partial class MainViewModel : ObservableObject
 
     private async Task StartSunriseGameAsync(Instance inst)
     {
-        if (IsBusy || IsGameRunning) return;
+        if (IsBusy) return;
 
         IsBusy = true;
         Progress = 0;
@@ -1402,20 +1416,16 @@ public partial class MainViewModel : ObservableObject
                 var vanillaProcess = await _runner.LaunchAsync(
                     inst, vanillaSession, vanillaExtraJvm, _config, Report, _cts.Token,
                     javaSourceOverride: JavaSourceKind.System);
-                _game = vanillaProcess;
 
                 inst.LastPlayed = DateTime.Now;
                 inst.IsInstalled = true;
                 _dirty.Add(inst);
                 FlushSave();
 
-                IsGameRunning = true;
                 Progress = 100;
                 StatusText = "Minecraft Java thường đang chạy (dự phòng đồ họa Rust).";
                 SunriseStatus = "Đang chơi Minecraft Java thường · phiên bản " + inst.VersionId;
-                GameStateChanged?.Invoke(true);
-                vanillaProcess.Exited += (_, _) => Ui(() => OnGameExited(vanillaProcess));
-                if (vanillaProcess.HasExited) OnGameExited(vanillaProcess);
+                TrackGameProcess(vanillaProcess);
                 return;
             }
 
@@ -1462,11 +1472,9 @@ public partial class MainViewModel : ObservableObject
                     graphicsSettings: graphicsSettings,
                     useAlternative: effectiveMode == GraphicsMode.Alternative,
                     log: AppendLog);
-                _game = offlineProcess;
                 inst.LastPlayed = DateTime.Now;
                 _dirty.Add(inst);
                 FlushSave();
-                IsGameRunning = true;
                 Progress = 100;
                 StatusText = usesElyName
                     ? $"Minecraft Rust {buildTag} đang chạy bằng tên Ely.by ở chế độ Offline."
@@ -1474,9 +1482,7 @@ public partial class MainViewModel : ObservableObject
                 SunriseStatus = usesElyName
                     ? $"Đang chơi · {buildTag} · Ely.by Offline"
                     : $"Đang chơi · {buildTag} · Offline";
-                GameStateChanged?.Invoke(true);
-                offlineProcess.Exited += (_, _) => Ui(() => OnGameExited(offlineProcess));
-                if (offlineProcess.HasExited) OnGameExited(offlineProcess);
+                TrackGameProcess(offlineProcess);
                 return;
             }
 
@@ -1525,18 +1531,14 @@ public partial class MainViewModel : ObservableObject
             AppendLog($"=== Chạy Minecraft Rust {build.Tag} ===");
             var process = _sunriseService.StartGame(path, inst.SunriseProfileName, AppendLog,
                 effectiveMode == GraphicsMode.Alternative ? graphicsSettings : null);
-            _game = process;
             inst.LastPlayed = DateTime.Now;
             _dirty.Add(inst);
             FlushSave();
 
-            IsGameRunning = true;
             Progress = 100;
             StatusText = $"Minecraft Rust {build.Tag} đang chạy.";
             SunriseStatus = $"Đang chơi · {build.Tag} · Sunrise";
-            GameStateChanged?.Invoke(true);
-            process.Exited += (_, _) => Ui(() => OnGameExited(process));
-            if (process.HasExited) OnGameExited(process);
+            TrackGameProcess(process);
         }
         catch (OperationCanceledException)
         {
@@ -1602,7 +1604,7 @@ public partial class MainViewModel : ObservableObject
 
         // Restart only after the previous operation has released its busy flag and
         // CancellationTokenSource. Each failed retry asks again; it never loops silently.
-        if (retryRustAfterCleanup && !IsGameRunning)
+        if (retryRustAfterCleanup)
             await StartSunriseGameAsync(inst);
     }
 
@@ -1652,18 +1654,14 @@ public partial class MainViewModel : ObservableObject
             vanillaInstance, vanillaSession, vanillaExtraJvm, _config, Report, ct,
             javaSourceOverride: JavaSourceKind.System);
 
-        _game = vanillaProcess;
         rustInstance.LastPlayed = DateTime.Now;
         _dirty.Add(rustInstance);
         FlushSave();
 
-        IsGameRunning = true;
         Progress = 100;
         StatusText = "Minecraft Java thường 26.3 đang chạy (thay thế Rust).";
         SunriseStatus = "Đang chơi Minecraft Java thường · phiên bản 26.3";
-        GameStateChanged?.Invoke(true);
-        vanillaProcess.Exited += (_, _) => Ui(() => OnGameExited(vanillaProcess));
-        if (vanillaProcess.HasExited) OnGameExited(vanillaProcess);
+        TrackGameProcess(vanillaProcess);
     }
 
     /// <summary>
@@ -1702,18 +1700,43 @@ public partial class MainViewModel : ObservableObject
             dispatcher.Invoke(ShowPrompt);
     }
 
+    private void TrackGameProcess(Process process)
+    {
+        if (!_games.Add(process)) return;
+        IsGameRunning = true;
+        GameStateChanged?.Invoke(true);
+        process.Exited += (_, _) => Ui(() => OnGameExited(process));
+        if (process.HasExited) OnGameExited(process);
+    }
+
+    private void PruneExitedGames()
+    {
+        foreach (var process in _games.ToArray())
+        {
+            try
+            {
+                if (process.HasExited) OnGameExited(process);
+            }
+            catch
+            {
+                OnGameExited(process);
+            }
+        }
+    }
+
     private void OnGameExited(Process p)
     {
-        if (!ReferenceEquals(_game, p)) return;
+        if (!_games.Remove(p)) return;
         var code = -1;
         try { code = p.ExitCode; } catch { }
 
         var exitHex = unchecked((uint)code);
-        _game = null;
-        IsGameRunning = false;
+        try { p.Dispose(); } catch { }
+        IsGameRunning = _games.Count > 0;
         StatusText = code == 0
-            ? "Game đã thoát."
-            : $"Game thoát với mã {code} (uint {exitHex}, 0x{exitHex:X8}). Xem tab Nhật ký.";
+            ? (IsGameRunning ? $"Một Minecraft đã thoát. Còn {_games.Count} game đang chạy." : "Game đã thoát.")
+            : $"Game thoát với mã {code} (uint {exitHex}, 0x{exitHex:X8}). Xem tab Nhật ký." +
+              (IsGameRunning ? $" Còn {_games.Count} game đang chạy." : "");
         AppendLog($"=== Game đã thoát: ExitCode decimal {code}, uint {exitHex}, hex 0x{exitHex:X8} ===");
         if (exitHex == 0xC0000005)
         {
@@ -1723,21 +1746,27 @@ public partial class MainViewModel : ObservableObject
             StatusText += " Có thể liên quan driver đồ họa hoặc overlay.";
             SunriseStatus = hint;
         }
-        GameStateChanged?.Invoke(false);
+        GameStateChanged?.Invoke(IsGameRunning);
     }
 
-    private bool CanStop() => IsBusy || IsGameRunning;
+    private bool CanStop() => IsBusy || _games.Count > 0;
 
     [RelayCommand(CanExecute = nameof(CanStop))]
     private void Stop()
     {
-        if (_game != null && !_game.HasExited)
-        {
-            try { _game.Kill(true); } catch { }
-        }
-        else
+        if (IsBusy)
         {
             _cts?.Cancel();
+            return;
+        }
+
+        foreach (var process in _games.ToArray())
+        {
+            try
+            {
+                if (!process.HasExited) process.Kill(entireProcessTree: true);
+            }
+            catch { }
         }
     }
 

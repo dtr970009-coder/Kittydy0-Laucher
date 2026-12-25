@@ -1,16 +1,16 @@
-# KittyDy0 Launcher 6.0.3
+# KittyDy0 Launcher 6.0.4
 
-## Minecraft Rust (Sunrise) — one-click
+## Minecraft Rust (Sunrise/Horizon)
 - Tab Instance -> `+ Rust` -> `TẢI & CHƠI MINECRAFT RUST`.
-- KittyDy0 tự tải ZIP portable Windows x64 mới nhất, kiểm tra SHA-256, giải nén an toàn, chọn Stable mới nhất, cài build và chuẩn bị tài nguyên.
-- Lần đầu cần xác nhận tài khoản Microsoft sở hữu Minecraft: Java Edition. KittyDy0 tự mở trang xác nhận, sao chép mã vào clipboard và tự tiếp tục sau khi đăng nhập; người dùng không phải mở cửa sổ Sunrise riêng.
-- Sunrise chính thức yêu cầu tài khoản Microsoft sở hữu Minecraft Java; chế độ Offline của bản Horizon cũ không dùng được với Sunrise chính thức.
-- Các lần sau dùng lại engine, profile và build đã chuẩn bị. Mỗi instance KittyDy0 có một profile Sunrise riêng.
-- Engine được lưu vào `%AppData%\KittyDy0Launcher\sunrise-runtime`; không chạy `setup.exe`, không tạo Apps & Features entry hoặc shortcut Sunrise riêng, không cần quyền Admin.
-- Sunrise Launcher và game vẫn là binary nguyên bản, không bị sửa đổi. KittyDy0 là tích hợp không chính thức. Xem `THIRD_PARTY_NOTICES.md` và giấy phép gốc.
+- Với tài khoản **Offline**, KittyDy0 dùng Horizon CLI đi kèm launcher. Chế độ này không yêu cầu đăng nhập Microsoft và dùng tên Offline trong tab Tài khoản.
+- Tài khoản Offline chạy chơi đơn, LAN và máy chủ cho phép Offline. Máy chủ yêu cầu tài khoản online cần tài khoản Microsoft sở hữu Minecraft Java.
+- Offline lần đầu cần Minecraft Java 26.3 đã cài và mở một lần trên máy để có đủ tệp game. KittyDy0 chuẩn bị Horizon từ các tệp đó.
+- Với tài khoản **Microsoft**, KittyDy0 dùng Sunrise portable chính thức, tự tải và kiểm tra SHA-256. Lần đầu cần xác nhận tài khoản sở hữu Minecraft Java.
+- Sunrise portable lưu ở `%AppData%\KittyDy0Launcher\sunrise-runtime`; không tạo cài đặt Sunrise riêng hoặc yêu cầu quyền Admin.
+- KittyDy0 tích hợp không chính thức. Xem `THIRD_PARTY_NOTICES.md` và các giấy phép gốc.
 
 ## Tạo bộ cài Windows x64
-Workflow GitHub Actions **Build KittyDy0 Launcher (Windows)** tạo bộ cài và bản EXE độc lập trong mục Artifacts. Để tạo trên máy, cài .NET 8 SDK và Inno Setup 6, sau đó chạy:
+Workflow GitHub Actions **Build KittyDy0 Launcher (Windows)** biên dịch Horizon Offline CLI từ commit đã ghim, rồi tạo bộ cài và gói portable Windows x64. Việc build thủ công cần .NET 8 SDK, Rust stable và Inno Setup 6. Chạy script `tools/patch-horizon-mirror.ps1` trên mã Sunrise CLI đã ghim trước khi biên dịch CLI; sau đó chép `sunrise-cli.exe` và `THIRD_PARTY_NOTICES.md` vào `publish` trước khi chạy:
 
 ```powershell
 dotnet publish KittyDy0Launcher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:IncludeAllContentForSelfExtract=true -o publish

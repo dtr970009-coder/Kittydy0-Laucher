@@ -1,23 +1,23 @@
 ; Bộ cài KittyDy0 Launcher - giao diện tối hiện đại, tiếng Việt
 [Setup]
 AppName=KittyDy0 Launcher
-AppVersion=6.0.3
+AppVersion=6.0.4
 AppPublisher=KittyDy0 Network
 AppPublisherURL=https://kittydy0.online/
 AppSupportURL=https://kittydy0.online/
 AppUpdatesURL=https://kittydy0.online/
-AppVerName=KittyDy0 Launcher 6.0.3
-VersionInfoVersion=6.0.3.0
+AppVerName=KittyDy0 Launcher 6.0.4
+VersionInfoVersion=6.0.4.0
 VersionInfoCompany=KittyDy0 Network
 VersionInfoDescription=Trinh cai dat KittyDy0 Launcher
 VersionInfoProductName=KittyDy0 Launcher
-VersionInfoProductVersion=6.0.3
+VersionInfoProductVersion=6.0.4
 VersionInfoCopyright=Copyright (C) KittyDy0 Network
 DefaultDirName={autopf}\KittyDy0 Launcher
 DefaultGroupName=KittyDy0 Launcher
 UninstallDisplayName=KittyDy0 Launcher
 OutputDir=Output
-OutputBaseFilename=KittyDy0Launcher-Setup-6.0.3
+OutputBaseFilename=KittyDy0Launcher-Setup-6.0.4
 Compression=lzma2
 SolidCompression=yes
 ArchitecturesAllowed=x64compatible
@@ -48,6 +48,8 @@ Name: "desktopicon"; Description: "Tạo biểu tượng trên màn hình nền"
 
 [Files]
 Source: "publish\KittyDy0Launcher.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "publish\sunrise-cli.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "THIRD_PARTY_NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "Assets\icon.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]

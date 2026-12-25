@@ -35,6 +35,7 @@ public partial class MainViewModel : ObservableObject
     private readonly ElyByAuth _ely = new();
     private readonly PortalNewsService _newsService = new();
     private readonly SunriseService _sunriseService = new();
+    private readonly HorizonRustService _horizonRustService = new();
     private int _sunriseBuildLoadStamp;
     private string _msAccountUuid = "";
     private int _playerHeadRequestId;
@@ -1413,6 +1414,49 @@ public partial class MainViewModel : ObservableObject
                 GameStateChanged?.Invoke(true);
                 vanillaProcess.Exited += (_, _) => Ui(() => OnGameExited(vanillaProcess));
                 if (vanillaProcess.HasExited) OnGameExited(vanillaProcess);
+                return;
+            }
+
+            // The official Sunrise desktop launcher requires an owned Microsoft
+            // account. Offline Rust play uses the bundled headless Horizon CLI,
+            // which consumes KittyDy0's selected offline name directly.
+            if (CurrentAuth == AuthMode.Offline)
+            {
+                rustPreparationStarted = true;
+                SunriseStatus = "Đang chuẩn bị Horizon Rust cho tài khoản Offline...";
+                var buildTag = await _horizonRustService.EnsureReadyAsync(
+                    instance: inst,
+                    playerName: offlineName,
+                    microsoft: false,
+                    log: AppendLog,
+                    status: message => Ui(() => SunriseStatus = message),
+                    alternativeArgs: effectiveMode == GraphicsMode.Alternative
+                        ? graphicsSettings.AlternativeArgs
+                        : null,
+                    ct: _cts.Token);
+                inst.SunriseBuildTag = buildTag;
+                inst.IsInstalled = true;
+                FlushSave();
+                Progress = 90;
+                AppendLog($"=== Chạy Minecraft Rust {buildTag} · Offline ===");
+                var offlineProcess = _horizonRustService.StartGame(
+                    instance: inst,
+                    offlineName: offlineName,
+                    microsoftSession: null,
+                    graphicsSettings: graphicsSettings,
+                    useAlternative: effectiveMode == GraphicsMode.Alternative,
+                    log: AppendLog);
+                _game = offlineProcess;
+                inst.LastPlayed = DateTime.Now;
+                _dirty.Add(inst);
+                FlushSave();
+                IsGameRunning = true;
+                Progress = 100;
+                StatusText = $"Minecraft Rust {buildTag} đang chạy Offline.";
+                SunriseStatus = $"Đang chơi · {buildTag} · Offline";
+                GameStateChanged?.Invoke(true);
+                offlineProcess.Exited += (_, _) => Ui(() => OnGameExited(offlineProcess));
+                if (offlineProcess.HasExited) OnGameExited(offlineProcess);
                 return;
             }
 

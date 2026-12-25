@@ -13,8 +13,47 @@ permissions:
   contents: read
 
 jobs:
+  build-offline-cli:
+    name: Build the Offline Horizon CLI
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout KittyDy0 build scripts
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Checkout the pinned Offline CLI source
+        uses: actions/checkout@v4
+        with:
+          repository: games1773/sunrise-launcher
+          ref: b74d4912a645768403a12611b808f24fd5e5aa1a
+          path: sunrise-src
+          persist-credentials: false
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Apply signed Horizon mirror fallback and build CLI
+        shell: pwsh
+        run: |
+          ./tools/patch-horizon-mirror.ps1 -SourceDir sunrise-src
+          cargo build --release --bin sunrise-cli --manifest-path sunrise-src/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { throw "Rust CLI build failed with exit code $LASTEXITCODE" }
+          New-Item -ItemType Directory -Path offline-cli -Force | Out-Null
+          Copy-Item -LiteralPath sunrise-src/target/release/sunrise-cli.exe -Destination offline-cli/sunrise-cli.exe
+
+      - name: Upload Offline CLI
+        uses: actions/upload-artifact@v4
+        with:
+          name: KittyDy0-Horizon-CLI
+          if-no-files-found: error
+          path: offline-cli/sunrise-cli.exe
+
   build-windows:
     name: Publish Windows x64 and installer
+    needs: build-offline-cli
     runs-on: windows-latest
     steps:
       - name: Checkout
@@ -58,6 +97,16 @@ jobs:
           -p:IncludeAllContentForSelfExtract=true
           --output publish
 
+      - name: Download Offline CLI
+        uses: actions/download-artifact@v4
+        with:
+          name: KittyDy0-Horizon-CLI
+          path: publish
+
+      - name: Include third-party notices
+        shell: pwsh
+        run: Copy-Item -LiteralPath THIRD_PARTY_NOTICES.md -Destination publish/THIRD_PARTY_NOTICES.md
+
       - name: Install Inno Setup
         run: choco install innosetup --yes --no-progress
 
@@ -75,7 +124,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) {
             throw "Inno Setup failed with exit code $LASTEXITCODE"
           }
-          if (-not (Test-Path 'Output\KittyDy0Launcher-Setup-6.0.3.exe')) {
+          if (-not (Test-Path 'Output\KittyDy0Launcher-Setup-6.0.4.exe')) {
             throw 'Installer output was not created.'
           }
 
@@ -93,13 +142,15 @@ jobs:
           name: KittyDy0Launcher-Windows-x64
           if-no-files-found: error
           path: |
-            Output/KittyDy0Launcher-Setup-6.0.3.exe
+            Output/KittyDy0Launcher-Setup-6.0.4.exe
             publish/KittyDy0Launcher.exe
+            publish/sunrise-cli.exe
+            publish/THIRD_PARTY_NOTICES.md
 
   publish-release:
-    name: Publish 6.0.3 release
+    name: Publish 6.0.4 release
     needs: build-windows
-    if: github.event_name == 'push' && github.event.head_commit.message == 'Publish 6.0.3'
+    if: github.event_name == 'push' && github.event.head_commit.message == 'Publish 6.0.4'
     runs-on: windows-latest
     permissions:
       contents: write
@@ -114,16 +165,24 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $setup = Get-ChildItem -LiteralPath release-files -Recurse -File -Filter 'KittyDy0Launcher-Setup-6.0.3.exe' | Select-Object -First 1
+          $setup = Get-ChildItem -LiteralPath release-files -Recurse -File -Filter 'KittyDy0Launcher-Setup-6.0.4.exe' | Select-Object -First 1
           $portable = Get-ChildItem -LiteralPath release-files -Recurse -File -Filter 'KittyDy0Launcher.exe' | Select-Object -First 1
-          if (!$setup -or !$portable) { throw 'Windows build files were not found.' }
-          Copy-Item -LiteralPath $portable.FullName -Destination 'KittyDy0Launcher-6.0.3-win-x64.exe'
+          $offlineCli = Get-ChildItem -LiteralPath release-files -Recurse -File -Filter 'sunrise-cli.exe' | Select-Object -First 1
+          $notices = Get-ChildItem -LiteralPath release-files -Recurse -File -Filter 'THIRD_PARTY_NOTICES.md' | Select-Object -First 1
+          if (!$setup -or !$portable -or !$offlineCli -or !$notices) { throw 'Windows build files were not found.' }
+          $portableDir = Join-Path $PWD 'portable-release'
+          New-Item -ItemType Directory -Path $portableDir -Force | Out-Null
+          Copy-Item -LiteralPath $portable.FullName -Destination (Join-Path $portableDir 'KittyDy0Launcher.exe')
+          Copy-Item -LiteralPath $offlineCli.FullName -Destination (Join-Path $portableDir 'sunrise-cli.exe')
+          Copy-Item -LiteralPath $notices.FullName -Destination (Join-Path $portableDir 'THIRD_PARTY_NOTICES.md')
+          $portableZip = Join-Path $PWD 'KittyDy0Launcher-6.0.4-win-x64.zip'
+          Compress-Archive -Path (Join-Path $portableDir '*') -DestinationPath $portableZip -Force
           @'
-          ## KittyDy0 Launcher 6.0.3
-          - Hiển thị đầu người chơi cạnh tên tài khoản Ely.by hoặc bản quyền trên trang chủ.
-          - Sử dụng ảnh nền mới cho launcher.
+          ## KittyDy0 Launcher 6.0.4
+          - Chạy Minecraft Rust/Horizon bằng tài khoản Offline khi chọn Offline trong launcher.
+          - Microsoft vẫn dùng được cho máy chủ yêu cầu tài khoản bản quyền.
 
-          Tải bộ cài Windows hoặc bản chạy trực tiếp bên dưới.
+          Tải bộ cài Windows hoặc gói ZIP portable bên dưới. ZIP đã chứa launcher, CLI Offline và thông báo giấy phép.
           '@ | Set-Content -Encoding utf8 release-notes.md
-          gh release create 6.0.3 $setup.FullName 'KittyDy0Launcher-6.0.3-win-x64.exe' --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title 'KittyDy0 Launcher 6.0.3' --notes-file release-notes.md
+          gh release create 6.0.4 $setup.FullName $portableZip --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title 'KittyDy0 Launcher 6.0.4' --notes-file release-notes.md
           if ($LASTEXITCODE -ne 0) { throw 'GitHub release creation failed.' }

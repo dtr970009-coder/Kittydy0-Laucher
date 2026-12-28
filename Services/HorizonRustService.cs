@@ -22,7 +22,29 @@ public sealed class HorizonRustService
         @"(?m)^\s*\*\s*(?<tag>[A-Za-z0-9._-]+)\s+Minecraft\s+26\.3\b",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
-    public string CliPath => Path.Combine(AppContext.BaseDirectory, "sunrise-cli.exe");
+    public string CliPath => ResolveCliPath();
+
+    private static string ResolveCliPath()
+    {
+        // In a self-extracting single-file build AppContext.BaseDirectory can point
+        // into %TEMP%\\.net. The CLI is installed beside the actual launcher exe.
+        var appBaseCli = Path.Combine(AppContext.BaseDirectory, "sunrise-cli.exe");
+        if (File.Exists(appBaseCli))
+            return appBaseCli;
+
+        var processPath = Environment.ProcessPath;
+        var executableDirectory = string.IsNullOrWhiteSpace(processPath)
+            ? null
+            : Path.GetDirectoryName(processPath);
+        if (!string.IsNullOrWhiteSpace(executableDirectory))
+        {
+            var adjacentCli = Path.Combine(executableDirectory, "sunrise-cli.exe");
+            if (File.Exists(adjacentCli))
+                return adjacentCli;
+        }
+
+        return appBaseCli;
+    }
     private string DataRoot => Path.Combine(AppPaths.Root, "horizon-rust");
     private string SessionsRoot => Path.Combine(DataRoot, "sessions");
     public bool IsAvailable => File.Exists(CliPath);
@@ -38,7 +60,7 @@ public sealed class HorizonRustService
     {
         if (!IsAvailable)
             throw new FileNotFoundException(
-                "Thiếu sunrise-cli.exe. Hãy cài lại KittyDy0 Launcher từ bản build mới nhất.", CliPath);
+                "Không tìm thấy sunrise-cli.exe cạnh KittyDy0Launcher.exe. Hãy cài lại KittyDy0 Launcher từ bản build mới nhất.", CliPath);
 
         if (!Regex.IsMatch(playerName, "^[A-Za-z0-9_]{3,16}$"))
             throw new InvalidOperationException("Tên người chơi phải dài 3–16 ký tự: chữ, số hoặc dấu gạch dưới.");

@@ -1,4 +1,4 @@
-# KittyDy0 Launcher 6.0.7
+# KittyDy0 Launcher 6.0.8\n\n- Sửa lỗi không tìm thấy `sunrise-cli.exe` khi bản Windows chạy bằng single-file.
 
 ## Minecraft Rust (Sunrise/Horizon)
 - Tab Instance -> `+ Rust` -> `TẢI & CHƠI MINECRAFT RUST`.

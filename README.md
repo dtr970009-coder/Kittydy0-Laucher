@@ -1,4 +1,4 @@
-# KittyDy0 Launcher 6.0.8\n\n- Sửa lỗi không tìm thấy `sunrise-cli.exe` khi bản Windows chạy bằng single-file.
+# KittyDy0 Launcher 6.1.0
 
 ## Minecraft Rust (Sunrise/Horizon)
 - Tab Instance -> `+ Rust` -> `TẢI & CHƠI MINECRAFT RUST`.
@@ -8,19 +8,20 @@
 - Có thể chạy nhiều cửa sổ Minecraft từ cùng launcher. Khi game đang chạy, lần bấm Chơi tiếp theo sẽ hỏi xác nhận trước khi mở thêm; nút dừng sẽ đóng tất cả game đang chạy.
 - Tài khoản Offline chạy chơi đơn, LAN và máy chủ cho phép Offline. Máy chủ yêu cầu tài khoản online cần tài khoản Microsoft sở hữu Minecraft Java.
 - Offline lần đầu cần Minecraft Java 26.3 đã cài và mở một lần trên máy để có đủ tệp game. KittyDy0 chuẩn bị Horizon từ các tệp đó.
+- KittyDy0 tự cài Microsoft OpenJDK 25 khi thiếu, tải build Horizon, tải bù thư viện Windows x64 còn thiếu và xác minh từng file bằng SHA-1 trước khi chuẩn bị game.
 - Với tài khoản **Microsoft**, KittyDy0 dùng Sunrise portable chính thức, tự tải và kiểm tra SHA-256. Lần đầu cần xác nhận tài khoản sở hữu Minecraft Java.
 - Sunrise portable lưu ở `%AppData%\KittyDy0Launcher\sunrise-runtime`; không tạo cài đặt Sunrise riêng hoặc yêu cầu quyền Admin.
 - KittyDy0 tích hợp không chính thức. Xem `THIRD_PARTY_NOTICES.md` và các giấy phép gốc.
 
 ## Tạo bộ cài Windows x64
-Workflow GitHub Actions **Build KittyDy0 Launcher (Windows)** biên dịch Horizon Offline CLI từ commit đã ghim, rồi tạo bộ cài và gói portable Windows x64. Việc build thủ công cần .NET 8 SDK, Rust stable và Inno Setup 6. Chạy script `tools/patch-horizon-mirror.ps1` trên mã Sunrise CLI đã ghim trước khi biên dịch CLI; sau đó chép `sunrise-cli.exe` và `THIRD_PARTY_NOTICES.md` vào `publish` trước khi chạy:
+Workflow GitHub Actions **Build KittyDy0 Launcher (Windows)** biên dịch Horizon Offline CLI từ commit đã ghim, rồi tạo bộ cài và gói portable Windows x64. Gói phát hành kèm `sunrise-cli.exe`; Java 25 JDK và các thư viện game được tải tự động khi cần. Việc build thủ công cần .NET 8 SDK, Rust stable và Inno Setup 6. Chạy script `tools/patch-horizon-mirror.ps1` trên mã Sunrise CLI đã ghim trước khi biên dịch CLI; sau đó chép `sunrise-cli.exe` và `THIRD_PARTY_NOTICES.md` vào `publish` trước khi chạy:
 
 ```powershell
 dotnet publish KittyDy0Launcher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:IncludeAllContentForSelfExtract=true -o publish
 & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer.iss
 ```
 
-Bộ cài chứa launcher và biểu tượng. Sunrise portable cùng tài nguyên game được tải khi cần; máy mới không cần chép dữ liệu tài khoản hay thư mục .minecraft từ máy phát triển.
+Bộ cài chứa launcher, Sunrise CLI Offline và thông báo giấy phép. KittyDy0 tự tải JDK 25, build Horizon và thư viện Minecraft còn thiếu khi cần; Minecraft Java 26.3 vẫn phải được cài bằng Minecraft Launcher chính thức của tài khoản sở hữu game. Không cần chép dữ liệu tài khoản hoặc thư mục .minecraft từ máy phát triển.
 
 ## Chay thu nhanh (khong can Setup)
 dotnet run

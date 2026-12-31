@@ -60,7 +60,7 @@ public sealed class HorizonRustService
     {
         if (!IsAvailable)
             throw new FileNotFoundException(
-                "Không tìm thấy sunrise-cli.exe cạnh KittyDy0Launcher.exe. Hãy cài lại KittyDy0 Launcher từ bản build mới nhất.", CliPath);
+                "Thiếu sunrise-cli.exe. Hãy cài lại KittyDy0 Launcher từ bản build mới nhất.", CliPath);
 
         if (!Regex.IsMatch(playerName, "^[A-Za-z0-9_]{3,16}$"))
             throw new InvalidOperationException("Tên người chơi phải dài 3–16 ký tự: chữ, số hoặc dấu gạch dưới.");
@@ -92,18 +92,26 @@ public sealed class HorizonRustService
         if (statusOutput.Contains("none installed", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Chưa cài được engine Horizon. Mở Nhật ký để xem lỗi tải hoặc xác minh gói.");
 
-        // Horizon cannot prepare from an arbitrary older .minecraft folder. It needs the
-        // user's own full Java Edition 26.3 installation (both the JSON and client JAR).
-        if (statusOutput.Contains("missing: no versions/26.3/26.3", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException(
-                "Máy chưa có Minecraft Java Edition 26.3. Hãy mở Minecraft Launcher chính thức, cài phiên bản 26.3 và vào game một lần để tải đủ tệp 26.3.json và 26.3.jar. Sau đó quay lại KittyDy0 và bấm Tải & chơi Rust. Horizon không tự tạo hoặc tải thay bản game Java mà bạn cần sở hữu.");
-
         // Always verify that Java 25 is a full JDK, not merely a JRE. The CLI's
         // status command accepts a Java 25 runtime, but Horizon's preparer needs javac.
+        // Do this before checking the user's game files so a clean machine can finish
+        // installing the JDK even when Minecraft 26.3 still needs to be installed.
         status?.Invoke("Đang kiểm tra JDK 25 (cần javac để chuẩn bị Horizon)...");
         var javaHome = await EnsureJdk25HomeAsync(log, status, ct).ConfigureAwait(false);
         WriteConfig(instance, playerName, microsoft, javaHome, alternativeArgs);
         statusOutput = await RunCliAsync(new[] { "status" }, log, ct).ConfigureAwait(false);
+
+        if (statusOutput.Contains("missing: no Java runtime found", StringComparison.OrdinalIgnoreCase) ||
+            Regex.IsMatch(statusOutput, @"(?im)^\s*old Java\b"))
+            throw new InvalidOperationException(
+                "KittyDy0 đã kiểm tra JDK 25 nhưng Sunrise CLI vẫn chưa nhận Java. Hãy xem Nhật ký Sunrise để biết bước cài Java nào chưa hoàn tất rồi thử lại.");
+
+        // Horizon requires the user's own complete Java Edition 26.3 installation.
+        // KittyDy0 prepares its JDK first, but never fabricates or downloads the game
+        // client in place of the official Minecraft Launcher.
+        if (statusOutput.Contains("missing: no versions/26.3/26.3", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException(
+                "Máy chưa có Minecraft Java Edition 26.3. Java 25 JDK đã được chuẩn bị. Hãy mở Minecraft Launcher chính thức, đăng nhập tài khoản sở hữu Java Edition, cài phiên bản 26.3 và vào game một lần để tải đủ tệp 26.3.json và 26.3.jar. Sau đó quay lại KittyDy0 và bấm Tải & chơi Rust.");
 
         if (statusOutput.Contains("needs preparing:", StringComparison.OrdinalIgnoreCase))
         {
@@ -789,10 +797,19 @@ public sealed class HorizonRustService
         if (!IsJdk(javaExe))
         {
             status?.Invoke("Đang tải Microsoft OpenJDK 25 (JDK)...");
-            javaExe = await java.EnsureMicrosoftJdkAsync(
-                25,
-                (percent, message) => status?.Invoke(message),
-                ct).ConfigureAwait(false);
+            try
+            {
+                javaExe = await java.EnsureMicrosoftJdkAsync(
+                    25,
+                    (percent, message) => status?.Invoke(message),
+                    ct).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) { throw; }
+            catch (Exception ex)
+            {
+                throw new InvalidOperationException(
+                    "Không tải được Microsoft OpenJDK 25. Kiểm tra kết nối mạng và dung lượng ổ đĩa rồi thử lại.", ex);
+            }
         }
 
         if (!IsJdk(javaExe))

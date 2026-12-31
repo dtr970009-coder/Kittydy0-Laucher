@@ -1552,10 +1552,43 @@ public partial class MainViewModel : ObservableObject
             SunriseStatus = ex.Message;
             Progress = 0;
 
+            // Retrying Horizon cannot repair missing prerequisites. Explain which
+            // setup step failed instead of asking the user to repeat the same action.
+            var missingGameFiles =
+                ex.Message.Contains("Minecraft Java Edition 26.3", StringComparison.OrdinalIgnoreCase) ||
+                ex.Message.Contains("missing: no versions/26.3", StringComparison.OrdinalIgnoreCase);
+            var missingJdk =
+                ex.Message.Contains("missing: no Java runtime found", StringComparison.OrdinalIgnoreCase) ||
+                ex.Message.Contains("Java 25", StringComparison.OrdinalIgnoreCase) ||
+                ex.Message.Contains("JDK 25", StringComparison.OrdinalIgnoreCase);
+            var missingRustPrerequisite = missingGameFiles || missingJdk;
+
+            if (missingGameFiles)
+            {
+                MessageBox.Show(
+                    "Sunrise CLI và Java 25 JDK đã sẵn sàng, nhưng máy chưa có đủ tệp Minecraft Java 26.3.\n\n" +
+                    "Hãy mở Minecraft Launcher chính thức, đăng nhập tài khoản sở hữu Minecraft: Java Edition, " +
+                    "cài Minecraft 26.3 và mở game một lần tới màn hình chính. Sau đó quay lại KittyDy0 và bấm Tải & chơi Rust.\n\n" +
+                    "Không cần cài lại Sunrise CLI. Bấm thử lại trước khi cài Minecraft 26.3 sẽ tiếp tục báo cùng lỗi.",
+                    "Cần cài Minecraft Java 26.3",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+            }
+            else if (missingJdk)
+            {
+                MessageBox.Show(
+                    "KittyDy0 chưa chuẩn bị được Microsoft OpenJDK 25. Hãy kiểm tra kết nối mạng và dung lượng ổ đĩa, " +
+                    "sau đó bấm Tải & chơi Rust để launcher thử tải JDK lại.\n\n" +
+                    "Minecraft Java 26.3 cần được cài riêng bằng Minecraft Launcher chính thức của tài khoản sở hữu game.",
+                    "Chưa tải được Java 25 JDK",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+            }
+
             // Only offer alternatives after the launcher has actually started the
             // Rust engine preparation. Validation/authentication errors should remain
             // visible as errors rather than unexpectedly launching another game.
-            if (rustPreparationStarted)
+            if (rustPreparationStarted && !missingRustPrerequisite)
             {
                 var choice = MessageBox.Show(
                     "KittyDy0 không thể cài đặt hoặc chuẩn bị Minecraft Rust/Horizon.\n\n" +

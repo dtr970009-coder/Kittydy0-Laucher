@@ -119,7 +119,7 @@ public sealed class HorizonRustService
         {
             // An installed nightly can move to a different Minecraft version. Follow the
             // version in its own research-lock instead of assuming 26.3 forever.
-            // dependencies. Check the current published Horizon build before preparing.
+            // Check the current published Horizon build before preparing.
             // Installing a newer tag creates a separate build directory; the user's worlds,
             // instances and old build are left untouched. This config leaves build_tag and
             // last_build unset, so Sunrise selects the most recently installed build.

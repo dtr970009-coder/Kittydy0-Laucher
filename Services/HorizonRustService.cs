@@ -45,8 +45,11 @@ public sealed class HorizonRustService
 
         return appBaseCli;
     }
-    private string DataRoot => Path.Combine(AppPaths.Root, "horizon-rust");
-    private string SessionsRoot => Path.Combine(DataRoot, "sessions");
+    private static string DataRootFor(Instance instance) => instance.RustDataIsolated
+        ? Path.Combine(instance.Dir, "rust")
+        : Path.Combine(AppPaths.Root, "horizon-rust");
+
+    private static string SessionsRootFor(Instance instance) => Path.Combine(DataRootFor(instance), "sessions");
     public bool IsAvailable => File.Exists(CliPath);
 
     public async Task<string> EnsureReadyAsync(
@@ -65,13 +68,14 @@ public sealed class HorizonRustService
         if (!Regex.IsMatch(playerName, "^[A-Za-z0-9_]{3,16}$"))
             throw new InvalidOperationException("Tên người chơi phải dài 3–16 ký tự: chữ, số hoặc dấu gạch dưới.");
 
-        Directory.CreateDirectory(DataRoot);
-        Directory.CreateDirectory(SessionsRoot);
-        CleanupOldSessionFiles();
+        var dataRoot = DataRootFor(instance);
+        Directory.CreateDirectory(dataRoot);
+        Directory.CreateDirectory(SessionsRootFor(instance));
+        CleanupOldSessionFiles(instance);
         WriteConfig(instance, playerName, microsoft, null, alternativeArgs);
 
         status?.Invoke("Đang kiểm tra engine Minecraft Rust đã cài...");
-        var statusOutput = await RunCliAsync(new[] { "status" }, log, ct).ConfigureAwait(false);
+        var statusOutput = await RunCliAsync(instance, new[] { "status" }, log, ct).ConfigureAwait(false);
         var noBuild = statusOutput.Contains("none installed", StringComparison.OrdinalIgnoreCase);
         string? latestTag = null;
 
@@ -80,13 +84,13 @@ public sealed class HorizonRustService
             status?.Invoke("Đang tìm build Horizon từ GitHub hoặc mirror chính thức...");
             // --refresh bypasses any cached GitHub release list. When GitHub returns 404,
             // the bundled CLI falls back to Horizon's signed official download mirror.
-            var buildsOutput = await RunCliAsync(new[] { "builds", "--refresh" }, log, ct).ConfigureAwait(false);
+            var buildsOutput = await RunCliAsync(instance, new[] { "builds", "--refresh" }, log, ct).ConfigureAwait(false);
             var latest = BuildRow.Match(buildsOutput);
             latestTag = latest.Success ? latest.Groups["tag"].Value : null;
             var tag = latestTag ?? "latest";
             status?.Invoke($"Đang tải engine Rust {tag}...");
-            await RunCliAsync(new[] { "install", tag }, log, ct).ConfigureAwait(false);
-            statusOutput = await RunCliAsync(new[] { "status" }, log, ct).ConfigureAwait(false);
+            await RunCliAsync(instance, new[] { "install", tag }, log, ct).ConfigureAwait(false);
+            statusOutput = await RunCliAsync(instance, new[] { "status" }, log, ct).ConfigureAwait(false);
         }
 
         if (statusOutput.Contains("none installed", StringComparison.OrdinalIgnoreCase))
@@ -94,24 +98,23 @@ public sealed class HorizonRustService
 
         // Always verify that Java 25 is a full JDK, not merely a JRE. The CLI's
         // status command accepts a Java 25 runtime, but Horizon's preparer needs javac.
-        // Do this before checking the user's game files so a clean machine can finish
-        // installing the JDK even when Minecraft 26.3 still needs to be installed.
+        // The runtime is stored beside this Rust instance's engine data when isolation
+        // is enabled, so removing that instance also removes its JDK cache.
         status?.Invoke("Đang kiểm tra JDK 25 (cần javac để chuẩn bị Horizon)...");
-        var javaHome = await EnsureJdk25HomeAsync(log, status, ct).ConfigureAwait(false);
+        var javaHome = await EnsureJdk25HomeAsync(instance, log, status, ct).ConfigureAwait(false);
         WriteConfig(instance, playerName, microsoft, javaHome, alternativeArgs);
-        statusOutput = await RunCliAsync(new[] { "status" }, log, ct).ConfigureAwait(false);
+        statusOutput = await RunCliAsync(instance, new[] { "status" }, log, ct).ConfigureAwait(false);
 
         if (statusOutput.Contains("missing: no Java runtime found", StringComparison.OrdinalIgnoreCase) ||
             Regex.IsMatch(statusOutput, @"(?im)^\s*old Java\b"))
             throw new InvalidOperationException(
                 "KittyDy0 đã kiểm tra JDK 25 nhưng Sunrise CLI vẫn chưa nhận Java. Hãy xem Nhật ký Sunrise để biết bước cài Java nào chưa hoàn tất rồi thử lại.");
 
-        // Horizon requires the user's own complete Java Edition 26.3 installation.
-        // KittyDy0 prepares its JDK first, but never fabricates or downloads the game
-        // client in place of the official Minecraft Launcher.
+        // GameRunner installs Mojang's 26.3 manifest and client into this instance
+        // before Horizon starts. Keep this guard for interrupted or missing installs.
         if (statusOutput.Contains("missing: no versions/26.3/26.3", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException(
-                "Máy chưa có Minecraft Java Edition 26.3. Java 25 JDK đã được chuẩn bị. Hãy mở Minecraft Launcher chính thức, đăng nhập tài khoản sở hữu Java Edition, cài phiên bản 26.3 và vào game một lần để tải đủ tệp 26.3.json và 26.3.jar. Sau đó quay lại KittyDy0 và bấm Tải & chơi Rust.");
+                $"Horizon không tìm thấy Minecraft Java 26.3 trong thư mục instance {instance.GameDir}. Hãy bấm Tải & chơi để thử cài lại, rồi xem Nhật ký nếu vẫn lỗi.");
 
         if (statusOutput.Contains("needs preparing:", StringComparison.OrdinalIgnoreCase))
         {
@@ -124,7 +127,7 @@ public sealed class HorizonRustService
             if (installedBuild.Success)
             {
                 status?.Invoke("Đang kiểm tra bản cập nhật engine Horizon...");
-                var availableOutput = await RunCliAsync(
+                var availableOutput = await RunCliAsync(instance,
                     new[] { "builds", "--refresh" }, log, ct).ConfigureAwait(false);
                 var availableBuild = BuildRow.Match(availableOutput);
                 var availableTag = availableBuild.Success
@@ -137,9 +140,9 @@ public sealed class HorizonRustService
                 {
                     status?.Invoke($"Đang cập nhật engine Horizon {installedTag} → {availableTag}...");
                     log?.Invoke($"[Rust] Build {installedTag} cũ hơn bản đang phát hành {availableTag}; cài build mới trước khi Prepare.");
-                    await RunCliAsync(new[] { "install", availableTag }, log, ct).ConfigureAwait(false);
+                    await RunCliAsync(instance, new[] { "install", availableTag }, log, ct).ConfigureAwait(false);
                     latestTag = availableTag;
-                    statusOutput = await RunCliAsync(new[] { "status" }, log, ct).ConfigureAwait(false);
+                    statusOutput = await RunCliAsync(instance, new[] { "status" }, log, ct).ConfigureAwait(false);
 
                     if (statusOutput.Contains("none installed", StringComparison.OrdinalIgnoreCase))
                         throw new InvalidOperationException("Không tìm thấy build Horizon sau khi cập nhật. Kiểm tra lại nhật ký cài đặt.");
@@ -176,8 +179,8 @@ public sealed class HorizonRustService
                 minecraftDir, buildDir, pinnedManifest, log, status, ct).ConfigureAwait(false);
 
             status?.Invoke("Đang chuẩn bị tài nguyên Horizon từ Minecraft 26.3...");
-            await RunCliAsync(new[] { "prepare" }, log, ct).ConfigureAwait(false);
-            statusOutput = await RunCliAsync(new[] { "status" }, log, ct).ConfigureAwait(false);
+            await RunCliAsync(instance, new[] { "prepare" }, log, ct).ConfigureAwait(false);
+            statusOutput = await RunCliAsync(instance, new[] { "status" }, log, ct).ConfigureAwait(false);
         }
 
         if (statusOutput.Contains("none installed", StringComparison.OrdinalIgnoreCase) ||
@@ -767,24 +770,28 @@ public sealed class HorizonRustService
     }
 
     private async Task<string> EnsureJdk25HomeAsync(
+        Instance instance,
         Action<string>? log,
         Action<string>? status,
         CancellationToken ct)
     {
         var java = new JavaManager(message => log?.Invoke("[Java] " + message));
         string? javaExe = null;
-        try
+        if (!instance.RustDataIsolated)
         {
-            javaExe = await java.ResolveAsync(
-                25,
-                JavaSourceKind.System,
-                "",
-                (percent, message) => status?.Invoke(message),
-                ct).ConfigureAwait(false);
-        }
-        catch (InvalidOperationException)
-        {
-            // No Java 25 system installation; use the managed Microsoft JDK below.
+            try
+            {
+                javaExe = await java.ResolveAsync(
+                    25,
+                    JavaSourceKind.System,
+                    "",
+                    (percent, message) => status?.Invoke(message),
+                    ct).ConfigureAwait(false);
+            }
+            catch (InvalidOperationException)
+            {
+                // No Java 25 system installation; use the managed Microsoft JDK below.
+            }
         }
 
         static bool IsJdk(string? exe)
@@ -802,7 +809,8 @@ public sealed class HorizonRustService
                 javaExe = await java.EnsureMicrosoftJdkAsync(
                     25,
                     (percent, message) => status?.Invoke(message),
-                    ct).ConfigureAwait(false);
+                    ct,
+                    instance.RustDataIsolated ? Path.Combine(DataRootFor(instance), "java") : null).ConfigureAwait(false);
             }
             catch (OperationCanceledException) { throw; }
             catch (Exception ex)
@@ -833,14 +841,14 @@ public sealed class HorizonRustService
 
         var args = new List<string>
         {
-            "--data-dir", DataRoot,
+            "--data-dir", DataRootFor(instance),
             "--instance", SafeInstanceId(instance.Id)
         };
         string? sessionFile = null;
 
         if (microsoftSession != null)
         {
-            sessionFile = WriteTemporarySession(microsoftSession);
+            sessionFile = WriteTemporarySession(instance, microsoftSession);
             args.Add("--session");
             args.Add(sessionFile);
         }
@@ -927,7 +935,7 @@ public sealed class HorizonRustService
         {
             settings = new
             {
-                minecraft_dir = (string?)null,
+                minecraft_dir = Path.GetFullPath(instance.GameDir),
                 java_home = javaHome,
                 copy_sounds = true,
                 player_name = playerName,
@@ -961,14 +969,15 @@ public sealed class HorizonRustService
             selected_instance = id
         };
 
-        Directory.CreateDirectory(DataRoot);
+        var dataRoot = DataRootFor(instance);
+        Directory.CreateDirectory(dataRoot);
         File.WriteAllText(
-            Path.Combine(DataRoot, "sunrise.json"),
+            Path.Combine(dataRoot, "sunrise.json"),
             JsonSerializer.Serialize(config, JsonOptions),
             new UTF8Encoding(false));
     }
 
-    private string WriteTemporarySession(MSession session)
+    private string WriteTemporarySession(Instance instance, MSession session)
     {
         if (string.IsNullOrWhiteSpace(session.Username) ||
             string.IsNullOrWhiteSpace(session.UUID) ||
@@ -986,18 +995,20 @@ public sealed class HorizonRustService
             xuid = string.IsNullOrWhiteSpace(xuid) ? null : xuid
         };
 
-        Directory.CreateDirectory(SessionsRoot);
-        var path = Path.Combine(SessionsRoot, "session-" + Guid.NewGuid().ToString("N") + ".json");
+        var sessionsRoot = SessionsRootFor(instance);
+        Directory.CreateDirectory(sessionsRoot);
+        var path = Path.Combine(sessionsRoot, "session-" + Guid.NewGuid().ToString("N") + ".json");
         File.WriteAllText(path, JsonSerializer.Serialize(payload), new UTF8Encoding(false));
         return path;
     }
 
     private async Task<string> RunCliAsync(
+        Instance instance,
         IReadOnlyList<string> arguments,
         Action<string>? log,
         CancellationToken ct)
     {
-        var info = CreateStartInfo(new[] { "--data-dir", DataRoot }.Concat(arguments));
+        var info = CreateStartInfo(new[] { "--data-dir", DataRootFor(instance) }.Concat(arguments));
         info.RedirectStandardOutput = true;
         info.RedirectStandardError = true;
 
@@ -1083,11 +1094,11 @@ public sealed class HorizonRustService
         return string.IsNullOrWhiteSpace(safe) ? "main" : safe;
     }
 
-    private void CleanupOldSessionFiles()
+    private void CleanupOldSessionFiles(Instance instance)
     {
         try
         {
-            foreach (var file in Directory.GetFiles(SessionsRoot, "session-*.json"))
+            foreach (var file in Directory.GetFiles(SessionsRootFor(instance), "session-*.json"))
                 if (File.GetLastWriteTimeUtc(file) < DateTime.UtcNow.AddDays(-1))
                     TryDelete(file);
         }
@@ -1099,3 +1110,4 @@ public sealed class HorizonRustService
         try { if (File.Exists(path)) File.Delete(path); } catch { }
     }
 }
+

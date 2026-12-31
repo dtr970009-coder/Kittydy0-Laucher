@@ -162,7 +162,7 @@ jobs:
   publish-release:
     name: Publish 6.1.0 release
     needs: build-windows
-    if: github.event_name == 'push' && github.event.head_commit.message == 'Publish 6.1.0'
+    if: github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Publish 6.1.0')
     runs-on: windows-latest
     permissions:
       contents: write

@@ -193,8 +193,8 @@ jobs:
           ## KittyDy0 Launcher 6.1.3
           - Đọc phiên bản Minecraft trong research-lock.json của build Horizon rồi cài đúng phiên bản vào thư mục riêng của instance Rust.
           - Chuyển dữ liệu Horizon cũ sang thư mục riêng của instance Rust lần đầu chạy; xóa instance sẽ dọn dữ liệu Rust của instance đó.
-          - Cấu hình Horizon trỏ rõ tới thư mục Minecraft 26.3 vừa cài.
-          - Tự chuẩn bị Microsoft OpenJDK 25 trước khi kiểm tra phần game; không lặp thử Rust khi thiếu Minecraft Java 26.3.
+          - Cấu hình Horizon trỏ rõ tới thư mục Minecraft của instance.
+          - Tự chuẩn bị Microsoft OpenJDK 25 trước khi kiểm tra phần game; không lặp thử Rust khi thiếu JDK.
           - Dùng metadata Minecraft đã xác minh bằng SHA-1 theo research-lock của Horizon, kể cả khi catalog Mojang được cập nhật lại sau đó.
           - Không cố định Minecraft Rust ở 26.3; tự tải đúng phiên bản mà build Horizon đang ghim.
           - Tải bù và xác minh SHA-1 các thư viện Windows x64 theo metadata Horizon đã ghim trước khi Prepare.

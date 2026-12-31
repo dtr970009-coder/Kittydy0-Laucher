@@ -894,9 +894,9 @@ public partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private async Task NewSunriseInstanceAsync()
+    private Task NewSunriseInstanceAsync()
     {
-        if (IsBusy || IsGameRunning) return;
+        if (IsBusy || IsGameRunning) return Task.CompletedTask;
 
         var inst = new Instance
         {
@@ -911,33 +911,9 @@ public partial class MainViewModel : ObservableObject
         InstanceStore.Save(inst);
         AddInstance(inst);
         SelectedInstance = inst;
-
-        IsBusy = true;
-        Progress = 0;
-        _cts = new CancellationTokenSource();
-        try
-        {
-            StatusText = "Đã tạo instance Rust. Đang cài Minecraft Java 26.3 vào thư mục riêng...";
-            AppendLog($"[Rust] Instance mới dùng thư mục dữ liệu riêng: {inst.Dir}");
-            await _runner.InstallVersionAsync(inst, "26.3", Report, _cts.Token);
-            Progress = 100;
-            StatusText = "Minecraft Java 26.3 đã cài trong instance Rust. Bấm Tải & chơi để chuẩn bị engine.";
-        }
-        catch (OperationCanceledException)
-        {
-            StatusText = "Đã hủy tải Minecraft 26.3. Instance vẫn còn; bấm Tải & chơi để thử cài lại.";
-        }
-        catch (Exception ex)
-        {
-            AppendLog("[Rust] Không cài được Minecraft 26.3 khi tạo instance: " + ex);
-            StatusText = "Instance đã tạo nhưng chưa tải đủ Minecraft 26.3: " + ex.Message;
-        }
-        finally
-        {
-            IsBusy = false;
-            _cts?.Dispose();
-            _cts = null;
-        }
+        AppendLog($"[Rust] Instance mới dùng thư mục dữ liệu riêng: {inst.Dir}");
+        StatusText = "Đã tạo instance Rust. Bấm Tải & chơi để launcher cài đúng phiên bản Minecraft mà build Horizon yêu cầu.";
+        return Task.CompletedTask;
     }
 
     [RelayCommand]
@@ -1372,16 +1348,6 @@ public partial class MainViewModel : ObservableObject
 
             AppendLog($"[Rust] API đồ họa được chọn cho lần chạy này: {selectedGraphicsMode.Value}.");
 
-            // Keep the complete Mojang client installation inside the Rust instance.
-            // New instances install it during creation; this also repairs older or
-            // interrupted installs automatically when the player retries.
-            if (!GameRunner.IsVersionInstalled(inst, "26.3"))
-            {
-                SunriseStatus = "Đang cài Minecraft Java 26.3 vào thư mục instance...";
-                StatusText = "Đang tải Minecraft Java 26.3...";
-                await _runner.InstallVersionAsync(inst, "26.3", Report, _cts.Token);
-            }
-
             var graphicsSettings = _config.RustGraphicsSettings!;
             var requestedMode = selectedGraphicsMode!.Value;
             var hasAlternativeConfig =
@@ -1427,8 +1393,8 @@ public partial class MainViewModel : ObservableObject
 
                 AppendLog("[Rust] Đang chạy Minecraft Java thường bằng GameRunner thay cho Horizon.");
                 SunriseStatus = requestedMode == GraphicsMode.Auto
-                    ? "Vulkan không khả dụng và chưa cấu hình Alternative. Đang chạy Minecraft Java 26.3..."
-                    : "Đã chọn Minecraft thường. Đang chạy Minecraft Java 26.3...";
+                    ? $"Vulkan không khả dụng và chưa cấu hình Alternative. Đang chạy Minecraft Java {inst.VersionId}..."
+                    : $"Đã chọn Minecraft thường. Đang chạy Minecraft Java {inst.VersionId}...";
                 StatusText = "Đang chuẩn bị Minecraft Java thường...";
 
                 MSession vanillaSession;
@@ -1498,6 +1464,16 @@ public partial class MainViewModel : ObservableObject
                     alternativeArgs: effectiveMode == GraphicsMode.Alternative
                         ? graphicsSettings.AlternativeArgs
                         : null,
+                    ensureMinecraftVersion: async (version, token) =>
+                    {
+                        if (GameRunner.IsVersionInstalled(inst, version)) return;
+                        Ui(() =>
+                        {
+                            SunriseStatus = $"Đang cài Minecraft Java {version} theo build Horizon...";
+                            StatusText = $"Đang tải Minecraft Java {version}...";
+                        });
+                        await _runner.InstallVersionAsync(inst, version, Report, token);
+                    },
                     ct: _cts.Token);
                 inst.SunriseBuildTag = buildTag;
                 inst.IsInstalled = true;
@@ -1591,34 +1567,19 @@ public partial class MainViewModel : ObservableObject
             SunriseStatus = ex.Message;
             Progress = 0;
 
-            // Retrying Horizon cannot repair missing prerequisites. Explain which
-            // setup step failed instead of asking the user to repeat the same action.
-            var missingGameFiles =
-                ex.Message.Contains("Minecraft Java Edition 26.3", StringComparison.OrdinalIgnoreCase) ||
-                ex.Message.Contains("missing: no versions/26.3", StringComparison.OrdinalIgnoreCase);
+            // Java setup is handled by KittyDy0. Explain that prerequisite without
+            // sending the player to install a hardcoded Minecraft version manually.
             var missingJdk =
                 ex.Message.Contains("missing: no Java runtime found", StringComparison.OrdinalIgnoreCase) ||
                 ex.Message.Contains("Java 25", StringComparison.OrdinalIgnoreCase) ||
                 ex.Message.Contains("JDK 25", StringComparison.OrdinalIgnoreCase);
-            var missingRustPrerequisite = missingGameFiles || missingJdk;
+            var missingRustPrerequisite = missingJdk;
 
-            if (missingGameFiles)
-            {
-                MessageBox.Show(
-                    "Sunrise CLI và Java 25 JDK đã sẵn sàng, nhưng máy chưa có đủ tệp Minecraft Java 26.3.\n\n" +
-                    "Hãy mở Minecraft Launcher chính thức, đăng nhập tài khoản sở hữu Minecraft: Java Edition, " +
-                    "cài Minecraft 26.3 và mở game một lần tới màn hình chính. Sau đó quay lại KittyDy0 và bấm Tải & chơi Rust.\n\n" +
-                    "Không cần cài lại Sunrise CLI. Bấm thử lại trước khi cài Minecraft 26.3 sẽ tiếp tục báo cùng lỗi.",
-                    "Cần cài Minecraft Java 26.3",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Information);
-            }
-            else if (missingJdk)
+            if (missingJdk)
             {
                 MessageBox.Show(
                     "KittyDy0 chưa chuẩn bị được Microsoft OpenJDK 25. Hãy kiểm tra kết nối mạng và dung lượng ổ đĩa, " +
-                    "sau đó bấm Tải & chơi Rust để launcher thử tải JDK lại.\n\n" +
-                    "Minecraft Java 26.3 cần được cài riêng bằng Minecraft Launcher chính thức của tài khoản sở hữu game.",
+                    "sau đó bấm Tải & chơi Rust để launcher thử tải JDK lại.",
                     "Chưa tải được Java 25 JDK",
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
@@ -1632,7 +1593,7 @@ public partial class MainViewModel : ObservableObject
                 var choice = MessageBox.Show(
                     "KittyDy0 không thể cài đặt hoặc chuẩn bị Minecraft Rust/Horizon.\n\n" +
                     "Bạn muốn làm gì tiếp theo?\n\n" +
-                    "CÓ: Vào thẳng Minecraft Java thường 26.3.\n" +
+                    $"CÓ: Vào thẳng Minecraft Java thường {inst.VersionId}.\n" +
                     "KHÔNG: Thử cài đặt/chạy Rust lại.\n" +
                     "HỦY: Ở lại launcher.",
                     "Minecraft Rust chưa sẵn sàng",
@@ -1654,9 +1615,9 @@ public partial class MainViewModel : ObservableObject
                     }
                     catch (Exception fallbackError)
                     {
-                        AppendLog("Không thể chuyển sang Minecraft Java thường 26.3: " + fallbackError);
+                        AppendLog($"Không thể chuyển sang Minecraft Java thường {inst.VersionId}: " + fallbackError);
                         StatusText = "Rust và Minecraft thường đều chưa chạy được: " + fallbackError.Message;
-                        SunriseStatus = "Minecraft thường 26.3 cũng chưa khởi chạy được.";
+                        SunriseStatus = $"Minecraft thường {inst.VersionId} cũng chưa khởi chạy được.";
                     }
                 }
                 else if (choice == MessageBoxResult.No)

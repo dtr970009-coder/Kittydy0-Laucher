@@ -103,6 +103,18 @@ jobs:
           name: KittyDy0-Horizon-CLI
           path: publish
 
+      - name: Verify Sunrise runtime payload
+        shell: pwsh
+        run: |
+          $cli = Get-Item -LiteralPath 'publish\sunrise-cli.exe' -ErrorAction Stop
+          if ($cli.Length -lt 1MB) {
+            throw "Bundled Sunrise CLI is unexpectedly small: $($cli.Length) bytes."
+          }
+          if (-not (Test-Path -LiteralPath 'THIRD_PARTY_NOTICES.md')) {
+            throw 'Third-party notices are missing.'
+          }
+          Write-Host "Verified bundled Sunrise CLI: $($cli.Length) bytes"
+
       - name: Include third-party notices
         shell: pwsh
         run: Copy-Item -LiteralPath THIRD_PARTY_NOTICES.md -Destination publish/THIRD_PARTY_NOTICES.md
@@ -124,7 +136,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) {
             throw "Inno Setup failed with exit code $LASTEXITCODE"
           }
-          if (-not (Test-Path 'Output\KittyDy0Launcher-Setup-6.0.8.exe')) {
+          if (-not (Test-Path 'Output\KittyDy0Launcher-Setup-6.1.0.exe')) {
             throw 'Installer output was not created.'
           }
 
@@ -142,15 +154,15 @@ jobs:
           name: KittyDy0Launcher-Windows-x64
           if-no-files-found: error
           path: |
-            Output/KittyDy0Launcher-Setup-6.0.8.exe
+            Output/KittyDy0Launcher-Setup-6.1.0.exe
             publish/KittyDy0Launcher.exe
             publish/sunrise-cli.exe
             publish/THIRD_PARTY_NOTICES.md
 
   publish-release:
-    name: Publish 6.0.8 release
+    name: Publish 6.1.0 release
     needs: build-windows
-    if: github.event_name == 'push' && github.event.head_commit.message == 'Publish 6.0.8'
+    if: github.event_name == 'push' && github.event.head_commit.message == 'Publish 6.1.0'
     runs-on: windows-latest
     permissions:
       contents: write
@@ -165,7 +177,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $setup = Get-ChildItem -LiteralPath release-files -Recurse -File -Filter 'KittyDy0Launcher-Setup-6.0.8.exe' | Select-Object -First 1
+          $setup = Get-ChildItem -LiteralPath release-files -Recurse -File -Filter 'KittyDy0Launcher-Setup-6.1.0.exe' | Select-Object -First 1
           $portable = Get-ChildItem -LiteralPath release-files -Recurse -File -Filter 'KittyDy0Launcher.exe' | Select-Object -First 1
           $offlineCli = Get-ChildItem -LiteralPath release-files -Recurse -File -Filter 'sunrise-cli.exe' | Select-Object -First 1
           $notices = Get-ChildItem -LiteralPath release-files -Recurse -File -Filter 'THIRD_PARTY_NOTICES.md' | Select-Object -First 1
@@ -175,17 +187,19 @@ jobs:
           Copy-Item -LiteralPath $portable.FullName -Destination (Join-Path $portableDir 'KittyDy0Launcher.exe')
           Copy-Item -LiteralPath $offlineCli.FullName -Destination (Join-Path $portableDir 'sunrise-cli.exe')
           Copy-Item -LiteralPath $notices.FullName -Destination (Join-Path $portableDir 'THIRD_PARTY_NOTICES.md')
-          $portableZip = Join-Path $PWD 'KittyDy0Launcher-6.0.8-win-x64.zip'
+          $portableZip = Join-Path $PWD 'KittyDy0Launcher-6.1.0-win-x64.zip'
           Compress-Archive -Path (Join-Path $portableDir '*') -DestinationPath $portableZip -Force
           @'
-          ## KittyDy0 Launcher 6.0.8
+          ## KittyDy0 Launcher 6.1.0
+          - Tự chuẩn bị Microsoft OpenJDK 25 trước khi kiểm tra phần game; không lặp thử Rust khi thiếu Minecraft Java 26.3.
+          - Tải bù và xác minh SHA-1 các thư viện Windows x64 theo metadata Horizon đã ghim trước khi Prepare.
           - Chạy Minecraft Rust/Horizon bằng tài khoản Offline khi chọn Offline trong launcher.
           - Dùng nickname Ely.by làm tên Offline cho Horizon và tải skin Ely.by cho ảnh đầu trên trang chủ.
           - Nhật ký hiện tên đầy đủ của lỗi Vulkan, bao gồm `VK_ERROR_INITIALIZATION_FAILED`.
-          - Hỏi xác nhận trước khi mở thêm một game Minecraft.\n          - Sửa lỗi launcher single-file tìm `sunrise-cli.exe` trong thư mục giải nén tạm thay vì cạnh file cài đặt.
+          - Hỏi xác nhận trước khi mở thêm một game Minecraft.
           - Microsoft vẫn dùng được cho máy chủ yêu cầu tài khoản bản quyền.
 
           Tải bộ cài Windows hoặc gói ZIP portable bên dưới. ZIP đã chứa launcher, CLI Offline và thông báo giấy phép.
           '@ | Set-Content -Encoding utf8 release-notes.md
-          gh release create 6.0.8 $setup.FullName $portableZip --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title 'KittyDy0 Launcher 6.0.8' --notes-file release-notes.md
+          gh release create 6.1.0 $setup.FullName $portableZip --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title 'KittyDy0 Launcher 6.1.0' --notes-file release-notes.md
           if ($LASTEXITCODE -ne 0) { throw 'GitHub release creation failed.' }

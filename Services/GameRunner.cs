@@ -16,6 +16,14 @@ public class GameRunner
 {
     public const string ServerHost = "kittydy0.online";
 
+    public static bool IsVersionInstalled(Instance inst, string versionId)
+    {
+        var versionDir = Path.Combine(inst.GameDir, "versions", versionId);
+        var jsonPath = Path.Combine(versionDir, versionId + ".json");
+        var jarPath = Path.Combine(versionDir, versionId + ".jar");
+        return File.Exists(jsonPath) && File.Exists(jarPath) && new FileInfo(jarPath).Length > 0;
+    }
+
     private readonly VersionCatalog _catalog;
     private readonly Action<string> _log;
 
@@ -23,6 +31,40 @@ public class GameRunner
     {
         _catalog = catalog;
         _log = log;
+    }
+
+    /// <summary>Installs an official Mojang game version into this instance's own folder.</summary>
+    public async Task InstallVersionAsync(Instance inst, string versionId,
+        Action<double, string> report, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(versionId))
+            throw new ArgumentException("Chưa chọn phiên bản Minecraft.", nameof(versionId));
+
+        Directory.CreateDirectory(inst.GameDir);
+        var minecraftPath = new MinecraftPath(inst.GameDir);
+        using var httpClient = CreateMinecraftHttpClient();
+        var launcherParameters = MinecraftLauncherParameters.CreateDefault(minecraftPath, httpClient);
+        launcherParameters.VersionLoader = new MojangVersionLoaderWithFallback(minecraftPath, httpClient, _log);
+        var launcher = new MinecraftLauncher(launcherParameters);
+        launcher.FileProgressChanged += (_, e) =>
+        {
+            var pct = e.TotalTasks > 0 ? (double)e.ProgressedTasks / e.TotalTasks * 100 : 0;
+            report(pct, $"Đang tải Minecraft {versionId}: {e.Name} ({e.ProgressedTasks}/{e.TotalTasks})");
+        };
+
+        report(0, $"Đang cài Minecraft Java {versionId} vào instance...");
+        _log($"Cài Minecraft Java {versionId} vào thư mục riêng: {inst.GameDir}");
+        await launcher.InstallAsync(versionId, ct);
+        ct.ThrowIfCancellationRequested();
+
+        if (!IsVersionInstalled(inst, versionId))
+        {
+            var versionDir = Path.Combine(inst.GameDir, "versions", versionId);
+            throw new InvalidOperationException(
+                $"CmlLib chưa tạo đủ tệp Minecraft {versionId} trong {versionDir}. Hãy kiểm tra kết nối mạng và thử lại.");
+        }
+
+        report(100, $"Minecraft Java {versionId} đã sẵn sàng trong instance.");
     }
 
     /// <summary>Tải (nếu thiếu) và khởi động game. Trả về tiến trình đang chạy.</summary>
@@ -221,3 +263,4 @@ public class GameRunner
         return Array.Empty<string>();
     }
 }
+

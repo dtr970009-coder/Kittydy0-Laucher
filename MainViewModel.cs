@@ -894,21 +894,50 @@ public partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void NewSunriseInstance()
+    private async Task NewSunriseInstanceAsync()
     {
+        if (IsBusy || IsGameRunning) return;
+
         var inst = new Instance
         {
             Name = $"Minecraft Rust {Instances.Count(x => x.IsSunrise) + 1}",
             Engine = "sunrise",
             VersionId = "26.3",
             RamMb = _config.DefaultRamMb,
-            SunriseLauncherPath = SunriseService.FindLauncher() ?? ""
+            SunriseLauncherPath = SunriseService.FindLauncher() ?? "",
+            RustDataIsolated = true
         };
         inst.SunriseProfileName = $"KittyDy0-{inst.Id}";
         InstanceStore.Save(inst);
         AddInstance(inst);
         SelectedInstance = inst;
-        StatusText = "Đã tạo Minecraft Rust. Bấm Tải & chơi; KittyDy0 sẽ tự chuẩn bị mọi thứ.";
+
+        IsBusy = true;
+        Progress = 0;
+        _cts = new CancellationTokenSource();
+        try
+        {
+            StatusText = "Đã tạo instance Rust. Đang cài Minecraft Java 26.3 vào thư mục riêng...";
+            AppendLog($"[Rust] Instance mới dùng thư mục dữ liệu riêng: {inst.Dir}");
+            await _runner.InstallVersionAsync(inst, "26.3", Report, _cts.Token);
+            Progress = 100;
+            StatusText = "Minecraft Java 26.3 đã cài trong instance Rust. Bấm Tải & chơi để chuẩn bị engine.";
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText = "Đã hủy tải Minecraft 26.3. Instance vẫn còn; bấm Tải & chơi để thử cài lại.";
+        }
+        catch (Exception ex)
+        {
+            AppendLog("[Rust] Không cài được Minecraft 26.3 khi tạo instance: " + ex);
+            StatusText = "Instance đã tạo nhưng chưa tải đủ Minecraft 26.3: " + ex.Message;
+        }
+        finally
+        {
+            IsBusy = false;
+            _cts?.Dispose();
+            _cts = null;
+        }
     }
 
     [RelayCommand]
@@ -1342,6 +1371,16 @@ public partial class MainViewModel : ObservableObject
             }
 
             AppendLog($"[Rust] API đồ họa được chọn cho lần chạy này: {selectedGraphicsMode.Value}.");
+
+            // Keep the complete Mojang client installation inside the Rust instance.
+            // New instances install it during creation; this also repairs older or
+            // interrupted installs automatically when the player retries.
+            if (!GameRunner.IsVersionInstalled(inst, "26.3"))
+            {
+                SunriseStatus = "Đang cài Minecraft Java 26.3 vào thư mục instance...";
+                StatusText = "Đang tải Minecraft Java 26.3...";
+                await _runner.InstallVersionAsync(inst, "26.3", Report, _cts.Token);
+            }
 
             var graphicsSettings = _config.RustGraphicsSettings!;
             var requestedMode = selectedGraphicsMode!.Value;
@@ -3362,3 +3401,4 @@ public partial class MainViewModel : ObservableObject
         else d.BeginInvoke(a);
     }
 }
+

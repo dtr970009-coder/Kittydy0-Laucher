@@ -136,7 +136,9 @@ public static class InstanceStore
         var oldSunrisePath = inst.SunriseLauncherPath;
         var oldBackgroundImage = config?.BackgroundImage ?? "";
         var appConfigBackup = AppPaths.ConfigFile + ".bak";
-        var horizonConfigPath = Path.Combine(AppPaths.Root, "horizon-rust", "sunrise.json");
+        var horizonConfigPath = inst.RustDataIsolated
+            ? Path.Combine(newDir, "rust", "sunrise.json")
+            : Path.Combine(AppPaths.Root, "horizon-rust", "sunrise.json");
         var appConfigBackupCreated = false;
         var horizonConfigBackupCreated = false;
         try
@@ -213,8 +215,11 @@ public static class InstanceStore
                 {
                     if (appConfigBackupCreated && File.Exists(appConfigBackup))
                         File.Copy(appConfigBackup, AppPaths.ConfigFile, true);
-                    if (horizonConfigBackupCreated && File.Exists(horizonConfigPath + ".bak"))
-                        File.Copy(horizonConfigPath + ".bak", horizonConfigPath, true);
+                    var rollbackHorizonConfigPath = inst.RustDataIsolated
+                        ? Path.Combine(oldDir, "rust", "sunrise.json")
+                        : horizonConfigPath;
+                    if (horizonConfigBackupCreated && File.Exists(rollbackHorizonConfigPath + ".bak"))
+                        File.Copy(rollbackHorizonConfigPath + ".bak", rollbackHorizonConfigPath, true);
                 }
                 catch (Exception configRollbackEx)
                 {
@@ -305,6 +310,7 @@ public static class InstanceStore
         {
             Name = src.Name + " (bản sao)", VersionId = src.VersionId, Engine = src.Engine,
             SunriseLauncherPath = src.SunriseLauncherPath, SunriseBuildTag = src.SunriseBuildTag,
+            RustDataIsolated = src.RustDataIsolated,
             RamMb = src.RamMb, JavaSource = src.JavaSource, JavaPath = src.JavaPath, JvmArgs = src.JvmArgs,
             AutoJoin = src.AutoJoin, LoaderType = src.LoaderType, LoaderVersion = src.LoaderVersion,
             LaunchId = src.LaunchId, Created = DateTime.Now
@@ -312,6 +318,12 @@ public static class InstanceStore
         if (copy.IsSunrise) copy.SunriseProfileName = $"KittyDy0-{copy.Id}";
         Save(copy);
         if (Directory.Exists(src.GameDir)) CopyDir(src.GameDir, copy.GameDir);
+        if (src.RustDataIsolated)
+        {
+            var sourceRustDir = Path.Combine(src.Dir, "rust");
+            var copyRustDir = Path.Combine(copy.Dir, "rust");
+            if (Directory.Exists(sourceRustDir)) CopyDir(sourceRustDir, copyRustDir);
+        }
         return copy;
     }
 
@@ -322,3 +334,4 @@ public static class InstanceStore
         foreach (var d in Directory.GetDirectories(from)) CopyDir(d, Path.Combine(to, Path.GetFileName(d)));
     }
 }
+

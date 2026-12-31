@@ -1,4 +1,4 @@
-# KittyDy0 Launcher 6.1.0
+# KittyDy0 Launcher 6.1.1
 
 ## Minecraft Rust (Sunrise/Horizon)
 - Tab Instance -> `+ Rust` -> `TẢI & CHƠI MINECRAFT RUST`.
@@ -7,7 +7,8 @@
 - Nhật ký đồ họa ghi tên lỗi Vulkan đầy đủ, ví dụ `VK_ERROR_INITIALIZATION_FAILED` cho `VkResult -3`.
 - Có thể chạy nhiều cửa sổ Minecraft từ cùng launcher. Khi game đang chạy, lần bấm Chơi tiếp theo sẽ hỏi xác nhận trước khi mở thêm; nút dừng sẽ đóng tất cả game đang chạy.
 - Tài khoản Offline chạy chơi đơn, LAN và máy chủ cho phép Offline. Máy chủ yêu cầu tài khoản online cần tài khoản Microsoft sở hữu Minecraft Java.
-- Offline lần đầu cần Minecraft Java 26.3 đã cài và mở một lần trên máy để có đủ tệp game. KittyDy0 chuẩn bị Horizon từ các tệp đó.
+- Khi tạo instance Rust, KittyDy0 cài Minecraft Java 26.3 trực tiếp vào `instances\\<instance>\\minecraft`; nếu tải dở, nút Tải & chơi tự thử cài lại.
+- Instance Rust mới lưu Sunrise/Horizon, JDK 25, phiên Minecraft và session tạm dưới thư mục instance; xóa instance sẽ xóa cả dữ liệu Rust riêng đó.
 - KittyDy0 tự cài Microsoft OpenJDK 25 khi thiếu, tải build Horizon, tải bù thư viện Windows x64 còn thiếu và xác minh từng file bằng SHA-1 trước khi chuẩn bị game.
 - Với tài khoản **Microsoft**, KittyDy0 dùng Sunrise portable chính thức, tự tải và kiểm tra SHA-256. Lần đầu cần xác nhận tài khoản sở hữu Minecraft Java.
 - Sunrise portable lưu ở `%AppData%\KittyDy0Launcher\sunrise-runtime`; không tạo cài đặt Sunrise riêng hoặc yêu cầu quyền Admin.
@@ -21,7 +22,7 @@ dotnet publish KittyDy0Launcher.csproj -c Release -r win-x64 --self-contained tr
 & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer.iss
 ```
 
-Bộ cài chứa launcher, Sunrise CLI Offline và thông báo giấy phép. KittyDy0 tự tải JDK 25, build Horizon và thư viện Minecraft còn thiếu khi cần; Minecraft Java 26.3 vẫn phải được cài bằng Minecraft Launcher chính thức của tài khoản sở hữu game. Không cần chép dữ liệu tài khoản hoặc thư mục .minecraft từ máy phát triển.
+Bộ cài chứa launcher, Sunrise CLI Offline và thông báo giấy phép. KittyDy0 tải Minecraft Java 26.3 từ metadata Mojang vào instance Rust, rồi tải JDK 25, build Horizon và thư viện còn thiếu khi cần. Không cần chép dữ liệu tài khoản hoặc thư mục .minecraft từ máy phát triển.
 
 ## Chay thu nhanh (khong can Setup)
 dotnet run
@@ -29,6 +30,7 @@ dotnet run
 ## Du lieu cua launcher (%AppData%\KittyDy0Launcher)
 - instances\<id>\instance.json   cau hinh tung instance
 - instances\<id>\minecraft\      saves, mods, resourcepacks, options... RIENG cua instance
+- instances\<id>\rust\           Horizon, Java 25 va session tam RIENG cua Rust instance moi
 - shared\                        libraries, assets, versions DUNG CHUNG (khong tai lai)
 - java\                          Java do launcher tu tai (adoptium-17, azul-21, ...)
 - config.json                    cai dat chung
@@ -135,4 +137,5 @@ Tab Instance -> "Nhap modpack (.mrpack / .zip)". Launcher nhan dien loai file th
 - Lần đầu cần mở Sunrise và đăng nhập tài khoản Microsoft sở hữu Minecraft: Java Edition. Sau đó nút **Chạy Minecraft Rust** gọi `sunrise-launcher play --instance <profile>`; Sunrise tự quản lý tài nguyên, checksum, tài khoản và tiến trình game. Mỗi profile có thư mục game riêng, worlds/options/packs do Sunrise quản lý.
 - Sunrise là Minecraft: Java Edition 26.3 viết lại bằng Rust, không phải mod Java. Fabric/Forge/NeoForge `.jar` không chạy trực tiếp trong Sunrise; dự án có hệ thống mod native riêng.
 - Nguồn chính thức: https://github.com/sunrise-org/sunrise · https://github.com/sunrise-org/sunrise-launcher · https://playsunrise.net/docs/install
+
 

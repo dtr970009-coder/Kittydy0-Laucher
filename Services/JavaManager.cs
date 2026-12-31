@@ -182,13 +182,15 @@ public class JavaManager
     public async Task<string> EnsureMicrosoftJdkAsync(
         int major,
         Action<double, string>? progress,
-        CancellationToken ct)
+        CancellationToken ct,
+        string? installRoot = null)
     {
         if (major < 11)
             throw new ArgumentOutOfRangeException(nameof(major), "Microsoft JDK chỉ hỗ trợ Java 11 trở lên.");
 
         major = Normalize(major);
-        var existing = FindJavaExe(ManagedDir("microsoft", major));
+        var managedDir = GetManagedDir("microsoft", major, installRoot);
+        var existing = FindJavaExe(managedDir);
         if (!string.IsNullOrWhiteSpace(existing))
         {
             var actualMajor = await GetMajorAsync(existing, ct).ConfigureAwait(false);
@@ -200,12 +202,12 @@ public class JavaManager
             // Replace only the installer's own microsoft-<major> cache when it is an
             // incomplete JRE or contains the wrong Java major.
             _log($"Microsoft Java cache không phải JDK {major} hợp lệ (phát hiện Java {actualMajor}); đang cài lại Microsoft JDK {major}.");
-            var oldRuntime = ManagedDir("microsoft", major);
+            var oldRuntime = managedDir;
             if (Directory.Exists(oldRuntime))
                 Directory.Delete(oldRuntime, recursive: true);
         }
 
-        var installed = await EnsureManagedAsync("microsoft", major, progress, ct).ConfigureAwait(false);
+        var installed = await EnsureManagedAsync("microsoft", major, progress, ct, installRoot).ConfigureAwait(false);
         var installedMajor = await GetMajorAsync(installed, ct).ConfigureAwait(false);
         ct.ThrowIfCancellationRequested();
         if (installedMajor != major)
@@ -242,17 +244,19 @@ public class JavaManager
     }
 
     private async Task<string> EnsureManagedAsync(string vendor, int major,
-        Action<double, string>? progress, CancellationToken ct)
+        Action<double, string>? progress, CancellationToken ct, string? installRoot = null)
     {
-        var dir = ManagedDir(vendor, major);
+        var dir = GetManagedDir(vendor, major, installRoot);
         var exe = FindJavaExe(dir);
         if (exe != null) return exe;
 
         var label = VendorLabel(vendor);
         var url = await GetDownloadUrlAsync(vendor, major, ct);
-        Directory.CreateDirectory(AppPaths.Java);
-        Directory.CreateDirectory(AppPaths.Cache);
-        var zip = Path.Combine(AppPaths.Cache, $"java-{vendor}-{major}.zip");
+        var storageRoot = string.IsNullOrWhiteSpace(installRoot) ? AppPaths.Root : installRoot;
+        var cacheDir = string.IsNullOrWhiteSpace(installRoot) ? AppPaths.Cache : Path.Combine(installRoot, "cache");
+        Directory.CreateDirectory(storageRoot);
+        Directory.CreateDirectory(cacheDir);
+        var zip = Path.Combine(cacheDir, $"java-{vendor}-{major}.zip");
 
         _log($"Tải Java {major} từ {label}: {url}");
         progress?.Invoke(0, $"Đang tải Java {major} ({label})...");
@@ -271,6 +275,11 @@ public class JavaManager
         _log($"Đã cài Java {major} ({label}) tại {dir}");
         return exe;
     }
+
+    private static string GetManagedDir(string vendor, int major, string? installRoot) =>
+        string.IsNullOrWhiteSpace(installRoot)
+            ? ManagedDir(vendor, major)
+            : Path.Combine(installRoot, $"{vendor}-{major}");
 
     private static async Task<string> GetDownloadUrlAsync(string vendor, int major, CancellationToken ct)
     {
@@ -411,3 +420,4 @@ public class JavaManager
         }
     }
 }
+

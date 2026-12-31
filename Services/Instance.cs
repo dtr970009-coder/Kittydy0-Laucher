@@ -38,6 +38,9 @@ public partial class Instance : ObservableObject
     [ObservableProperty] private string sunriseProfileName = "";
     // Build tag chính xác do Sunrise cung cấp (Stable/Nightly/Dev).
     [ObservableProperty] private string sunriseBuildTag = "";
+    // Rust/Horizon files for this instance live below its folder so deleting the
+    // instance also removes its engine data, Java runtime and private sessions.
+    [ObservableProperty] private bool rustDataIsolated;
     [ObservableProperty] private int ramMb = 4096;
     [ObservableProperty] private JavaSourceKind javaSource = JavaSourceKind.Global;
     [ObservableProperty] private string javaPath = "";
@@ -126,3 +129,4 @@ public partial class Instance : ObservableObject
 
     partial void OnLoaderVersionChanged(string value) => OnPropertyChanged(nameof(LoaderLabel));
 }
+

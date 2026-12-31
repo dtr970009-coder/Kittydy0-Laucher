@@ -1,4 +1,4 @@
-# KittyDy0 Launcher 6.1.1
+# KittyDy0 Launcher 6.1.2
 
 ## Minecraft Rust (Sunrise/Horizon)
 - Tab Instance -> `+ Rust` -> `TẢI & CHƠI MINECRAFT RUST`.
@@ -8,8 +8,9 @@
 - Có thể chạy nhiều cửa sổ Minecraft từ cùng launcher. Khi game đang chạy, lần bấm Chơi tiếp theo sẽ hỏi xác nhận trước khi mở thêm; nút dừng sẽ đóng tất cả game đang chạy.
 - Tài khoản Offline chạy chơi đơn, LAN và máy chủ cho phép Offline. Máy chủ yêu cầu tài khoản online cần tài khoản Microsoft sở hữu Minecraft Java.
 - Khi tạo instance Rust, KittyDy0 cài Minecraft Java 26.3 trực tiếp vào `instances\\<instance>\\minecraft`; nếu tải dở, nút Tải & chơi tự thử cài lại.
-- Instance Rust mới lưu Sunrise/Horizon, JDK 25, phiên Minecraft và session tạm dưới thư mục instance; xóa instance sẽ xóa cả dữ liệu Rust riêng đó.
+- Instance Rust lưu Sunrise/Horizon, JDK 25, phiên Minecraft và session tạm dưới thư mục instance; dữ liệu Rust cũ ở thư mục dùng chung được sao chép sang instance lần đầu chạy.
 - KittyDy0 tự cài Microsoft OpenJDK 25 khi thiếu, tải build Horizon, tải bù thư viện Windows x64 còn thiếu và xác minh từng file bằng SHA-1 trước khi chuẩn bị game.
+- Metadata Minecraft được kiểm SHA-1 theo `research-lock.json` của build Horizon; không bị chặn nếu catalog Mojang đổi SHA-1 sau khi build được phát hành.
 - Với tài khoản **Microsoft**, KittyDy0 dùng Sunrise portable chính thức, tự tải và kiểm tra SHA-256. Lần đầu cần xác nhận tài khoản sở hữu Minecraft Java.
 - Sunrise portable lưu ở `%AppData%\KittyDy0Launcher\sunrise-runtime`; không tạo cài đặt Sunrise riêng hoặc yêu cầu quyền Admin.
 - KittyDy0 tích hợp không chính thức. Xem `THIRD_PARTY_NOTICES.md` và các giấy phép gốc.
@@ -30,7 +31,7 @@ dotnet run
 ## Du lieu cua launcher (%AppData%\KittyDy0Launcher)
 - instances\<id>\instance.json   cau hinh tung instance
 - instances\<id>\minecraft\      saves, mods, resourcepacks, options... RIENG cua instance
-- instances\<id>\rust\           Horizon, Java 25 va session tam RIENG cua Rust instance moi
+- instances\<id>\rust\           Horizon, Java 25 va session tam RIENG cua Rust instance
 - shared\                        libraries, assets, versions DUNG CHUNG (khong tai lai)
 - java\                          Java do launcher tu tai (adoptium-17, azul-21, ...)
 - config.json                    cai dat chung

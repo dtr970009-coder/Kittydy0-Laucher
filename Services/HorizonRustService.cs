@@ -115,6 +115,7 @@ public sealed class HorizonRustService
             throw new InvalidOperationException(
                 "KittyDy0 đã kiểm tra JDK 25 nhưng Sunrise CLI vẫn chưa nhận Java. Hãy xem Nhật ký Sunrise để biết bước cài Java nào chưa hoàn tất rồi thử lại.");
 
+        var completedPinnedHorizonPrepare = false;
         if (statusOutput.Contains("needs preparing:", StringComparison.OrdinalIgnoreCase))
         {
             // An installed nightly can move to a different Minecraft version. Follow the
@@ -187,13 +188,17 @@ public sealed class HorizonRustService
             status?.Invoke($"Đang chuẩn bị tài nguyên Horizon từ Minecraft {minecraftVersion}...");
             await RunHorizonPrepareAsync(
                 buildDir, minecraftDir, javaHome, serverJar, log, ct).ConfigureAwait(false);
-            statusOutput = await RunCliAsync(instance, new[] { "status" }, log, ct).ConfigureAwait(false);
+            completedPinnedHorizonPrepare = true;
+            log?.Invoke(
+                $"[Rust] horizon-prepare đã hoàn tất thành công cho Minecraft {minecraftVersion}; " +
+                "bỏ qua trạng thái needs preparing cũ của Sunrise CLI khi tiếp tục khởi chạy.");
         }
 
         if (statusOutput.Contains("none installed", StringComparison.OrdinalIgnoreCase) ||
             statusOutput.Contains("missing: no Java runtime found", StringComparison.OrdinalIgnoreCase) ||
             Regex.IsMatch(statusOutput, @"(?im)^\s*old Java\b") ||
-            statusOutput.Contains("needs preparing:", StringComparison.OrdinalIgnoreCase))
+            (statusOutput.Contains("needs preparing:", StringComparison.OrdinalIgnoreCase) &&
+             !completedPinnedHorizonPrepare))
             throw new InvalidOperationException(
                 "Horizon vẫn chưa sẵn sàng. Kiểm tra Nhật ký; cần engine đã cài, đúng phiên bản Minecraft mà build yêu cầu và Java 25 JDK để hoàn tất chuẩn bị.");
 

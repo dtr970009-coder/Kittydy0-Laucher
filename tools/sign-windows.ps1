@@ -32,7 +32,7 @@ try {
     $filesToSign = @(
         'publish\KittyDy0Launcher.exe',
         'publish\sunrise-cli.exe',
-        'Output\KittyDy0Launcher-Setup-6.1.5.exe'
+        'Output\KittyDy0Launcher-Setup-6.1.6.exe'
     )
 
     foreach ($file in $filesToSign) {
@@ -70,4 +70,5 @@ finally {
         Remove-Item -LiteralPath $certificatePath -Force
     }
 }
+
 

@@ -181,8 +181,12 @@ public sealed class HorizonRustService
             await EnsureOriginalMojangVersionJsonAsync(
                 minecraftDir, buildDir, pinnedManifest, log, status, ct).ConfigureAwait(false);
 
+            var serverJar = await EnsurePinnedServerJarAsync(
+                instance, pinnedManifest, log, status, ct).ConfigureAwait(false);
+
             status?.Invoke($"Đang chuẩn bị tài nguyên Horizon từ Minecraft {minecraftVersion}...");
-            await RunCliAsync(instance, new[] { "prepare" }, log, ct).ConfigureAwait(false);
+            await RunHorizonPrepareAsync(
+                buildDir, minecraftDir, javaHome, serverJar, log, ct).ConfigureAwait(false);
             statusOutput = await RunCliAsync(instance, new[] { "status" }, log, ct).ConfigureAwait(false);
         }
 
@@ -215,6 +219,83 @@ public sealed class HorizonRustService
             !Regex.IsMatch(version, @"^[A-Za-z0-9._-]+$"))
             throw new InvalidDataException("Metadata Mojang đã ghim không có ID phiên bản Minecraft hợp lệ.");
         return version;
+    }
+
+    private async Task<string> EnsurePinnedServerJarAsync(
+        Instance instance,
+        string manifestPath,
+        Action<string>? log,
+        Action<string>? status,
+        CancellationToken ct)
+    {
+        using var document = JsonDocument.Parse(
+            await File.ReadAllBytesAsync(manifestPath, ct).ConfigureAwait(false));
+        var root = document.RootElement;
+        var version = root.TryGetProperty("id", out var idElement) ? idElement.GetString() : null;
+        if (string.IsNullOrWhiteSpace(version) ||
+            !Regex.IsMatch(version, @"^[A-Za-z0-9._-]+$"))
+            throw new InvalidDataException("Metadata Minecraft đã ghim không có ID hợp lệ để tải server jar.");
+
+        if (!root.TryGetProperty("downloads", out var downloads) ||
+            downloads.ValueKind != JsonValueKind.Object ||
+            !downloads.TryGetProperty("server", out var server) ||
+            server.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException($"Metadata Minecraft {version} không có downloads.server.");
+
+        var url = server.TryGetProperty("url", out var urlElement) ? urlElement.GetString() : null;
+        var sha1 = server.TryGetProperty("sha1", out var shaElement) ? shaElement.GetString() : null;
+        var size = server.TryGetProperty("size", out var sizeElement) && sizeElement.TryGetInt64(out var parsedSize)
+            ? parsedSize
+            : 0L;
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
+            uri.Scheme != Uri.UriSchemeHttps ||
+            !uri.Host.EndsWith(".mojang.com", StringComparison.OrdinalIgnoreCase) ||
+            string.IsNullOrWhiteSpace(sha1) || !Regex.IsMatch(sha1, @"^[a-fA-F0-9]{40}$") ||
+            size <= 0)
+            throw new InvalidDataException($"Metadata Minecraft {version} có thông tin server jar không hợp lệ.");
+
+        var cacheDirectory = Path.Combine(DataRootFor(instance), "cache");
+        Directory.CreateDirectory(cacheDirectory);
+        var destination = Path.Combine(cacheDirectory, $"{version}-server.jar");
+        var problem = await GetLibraryFileProblemAsync(destination, size, sha1, ct).ConfigureAwait(false);
+        if (problem == null)
+        {
+            log?.Invoke($"[Rust] Server jar Minecraft {version} trong cache đã đúng kích thước và SHA-1 {sha1}.");
+            return destination;
+        }
+
+        status?.Invoke($"Đang tải và xác minh server jar Minecraft {version}...");
+        log?.Invoke($"[Rust] Cần tải server jar Minecraft {version}: {problem}");
+        var temporary = destination + ".kittydy0-download";
+        try
+        {
+            using var response = await MinecraftLibraryHttp.GetAsync(
+                uri, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+            response.EnsureSuccessStatusCode();
+            var bytes = await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
+            if (bytes.LongLength != size)
+                throw new InvalidDataException(
+                    $"Kích thước server jar Minecraft {version} không khớp. Cần {size}, nhận {bytes.LongLength} byte.");
+
+            var actualSha1 = Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(bytes));
+            if (!actualSha1.Equals(sha1, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException(
+                    $"SHA-1 server jar Minecraft {version} không khớp metadata Mojang. Cần {sha1}, nhận {actualSha1}.");
+
+            await File.WriteAllBytesAsync(temporary, bytes, ct).ConfigureAwait(false);
+            var temporaryProblem = await GetLibraryFileProblemAsync(temporary, size, sha1, ct).ConfigureAwait(false);
+            if (temporaryProblem != null)
+                throw new InvalidDataException($"Server jar tạm chưa qua xác minh: {temporaryProblem}.");
+
+            File.Move(temporary, destination, overwrite: true);
+            log?.Invoke($"[Rust] Đã tải và xác minh server jar Minecraft {version} (SHA-1 {actualSha1}).");
+            return destination;
+        }
+        catch
+        {
+            try { if (File.Exists(temporary)) File.Delete(temporary); } catch { }
+            throw;
+        }
     }
 
     private static string FindBuildDirectory(string statusOutput)
@@ -1092,6 +1173,93 @@ public sealed class HorizonRustService
                 (detail.Length == 0 ? "" : Environment.NewLine + detail));
         }
         return output;
+    }
+
+    private static async Task RunHorizonPrepareAsync(
+        string buildDirectory,
+        string minecraftDirectory,
+        string javaHome,
+        string serverJar,
+        Action<string>? log,
+        CancellationToken ct)
+    {
+        var preparePath = Path.Combine(buildDirectory, "horizon-prepare.exe");
+        if (!File.Exists(preparePath))
+            throw new FileNotFoundException(
+                "Build Horizon không có horizon-prepare.exe; hãy cài lại build chính thức.", preparePath);
+
+        var info = new ProcessStartInfo
+        {
+            FileName = preparePath,
+            WorkingDirectory = buildDirectory,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+        foreach (var argument in new[]
+        {
+            "--prepare", "--root", buildDirectory,
+            "--minecraft-dir", minecraftDirectory,
+            "--server-jar", serverJar
+        })
+            info.ArgumentList.Add(argument);
+
+        var javaBin = Path.Combine(javaHome, "bin");
+        info.Environment["JAVA_HOME"] = javaHome;
+        info.Environment["PATH"] = javaBin + Path.PathSeparator +
+            (info.Environment.TryGetValue("PATH", out var existingPath)
+                ? existingPath
+                : Environment.GetEnvironmentVariable("PATH") ?? "");
+
+        using var process = new Process { StartInfo = info };
+        var stdout = new StringBuilder();
+        var stderr = new StringBuilder();
+        process.OutputDataReceived += (_, e) =>
+        {
+            if (e.Data == null) return;
+            lock (stdout) stdout.AppendLine(e.Data);
+            log?.Invoke("[Rust] " + e.Data);
+        };
+        process.ErrorDataReceived += (_, e) =>
+        {
+            if (e.Data == null) return;
+            lock (stderr) stderr.AppendLine(e.Data);
+            log?.Invoke("[Rust] " + e.Data);
+        };
+
+        if (!process.Start())
+            throw new InvalidOperationException("Windows không khởi chạy được horizon-prepare.exe.");
+        process.BeginOutputReadLine();
+        process.BeginErrorReadLine();
+        using var registration = ct.Register(() =>
+        {
+            try { if (!process.HasExited) process.Kill(entireProcessTree: true); } catch { }
+        });
+
+        try
+        {
+            await process.WaitForExitAsync(ct).ConfigureAwait(false);
+            process.WaitForExit();
+        }
+        catch
+        {
+            try { if (!process.HasExited) process.Kill(entireProcessTree: true); } catch { }
+            throw;
+        }
+
+        if (process.ExitCode != 0)
+        {
+            string standardOutput;
+            string standardError;
+            lock (stdout) standardOutput = stdout.ToString();
+            lock (stderr) standardError = stderr.ToString();
+            var detail = (standardError + Environment.NewLine + standardOutput).Trim();
+            if (detail.Length > 2200) detail = detail[^2200..];
+            throw new InvalidOperationException(
+                $"Horizon Prepare thất bại (ExitCode {process.ExitCode})." +
+                (detail.Length == 0 ? "" : Environment.NewLine + detail));
+        }
     }
 
     private ProcessStartInfo CreateStartInfo(IEnumerable<string> arguments)

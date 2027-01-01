@@ -1,4 +1,4 @@
-# KittyDy0 Launcher 6.1.3
+# KittyDy0 Launcher 6.1.4
 
 ## Minecraft Rust (Sunrise/Horizon)
 - Tab Instance -> `+ Rust` -> `TẢI & CHƠI MINECRAFT RUST`.
@@ -11,6 +11,7 @@
 - Instance Rust lưu Sunrise/Horizon, JDK 25, phiên Minecraft và session tạm dưới thư mục instance; dữ liệu Rust cũ ở thư mục dùng chung được sao chép sang instance lần đầu chạy.
 - KittyDy0 tự cài Microsoft OpenJDK 25 khi thiếu, tải build Horizon, tải bù thư viện Windows x64 còn thiếu và xác minh từng file bằng SHA-1 trước khi chuẩn bị game.
 - Metadata Minecraft được kiểm SHA-1 theo `research-lock.json` của build Horizon; không bị chặn nếu catalog Mojang đổi SHA-1 sau khi build được phát hành.
+- Tải server jar theo metadata Minecraft đã ghim và gọi `horizon-prepare.exe` trực tiếp, tránh Sunrise CLI cũ hỏi nhầm server jar 26.3 khi build Horizon đã cập nhật phiên bản.
 - Với tài khoản **Microsoft**, KittyDy0 dùng Sunrise portable chính thức, tự tải và kiểm tra SHA-256. Lần đầu cần xác nhận tài khoản sở hữu Minecraft Java.
 - Sunrise portable lưu ở `%AppData%\KittyDy0Launcher\sunrise-runtime`; không tạo cài đặt Sunrise riêng hoặc yêu cầu quyền Admin.
 - KittyDy0 tích hợp không chính thức. Xem `THIRD_PARTY_NOTICES.md` và các giấy phép gốc.

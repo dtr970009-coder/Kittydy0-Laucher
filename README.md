@@ -1,4 +1,4 @@
-# KittyDy0 Launcher 6.1.5
+# KittyDy0 Launcher 6.1.6
 
 ## Minecraft Rust (Sunrise/Horizon)
 - Tab Instance -> `+ Rust` -> `TẢI & CHƠI MINECRAFT RUST`.
@@ -140,4 +140,8 @@ Tab Instance -> "Nhap modpack (.mrpack / .zip)". Launcher nhan dien loai file th
 - Sunrise là Minecraft: Java Edition 26.3 viết lại bằng Rust, không phải mod Java. Fabric/Forge/NeoForge `.jar` không chạy trực tiếp trong Sunrise; dự án có hệ thống mod native riêng.
 - Nguồn chính thức: https://github.com/sunrise-org/sunrise · https://github.com/sunrise-org/sunrise-launcher · https://playsunrise.net/docs/install
 
+
+## Rust/Horizon Prepare marker
+- Xác minh `horizon-resources.json` sau khi Horizon Prepare kết thúc; nếu Sunrise chưa nhận được tệp này, chạy lại bước Prepare tương thích của Sunrise trước khi mở game.
+- Không báo Rust sẵn sàng chỉ dựa vào exit code 0 của `horizon-prepare`; Sunrise CLI cũng phải nhận tài nguyên đã chuẩn bị.
 

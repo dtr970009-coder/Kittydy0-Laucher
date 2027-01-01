@@ -188,10 +188,29 @@ public sealed class HorizonRustService
             status?.Invoke($"Đang chuẩn bị tài nguyên Horizon từ Minecraft {minecraftVersion}...");
             await RunHorizonPrepareAsync(
                 buildDir, minecraftDir, javaHome, serverJar, log, ct).ConfigureAwait(false);
-            completedPinnedHorizonPrepare = true;
+            var preparedMarker = Path.Combine(
+                buildDir, ".local", "horizon-client", minecraftVersion, "horizon-resources.json");
+            statusOutput = await RunCliAsync(instance, new[] { "status" }, log, ct).ConfigureAwait(false);
+            if (statusOutput.Contains("needs preparing:", StringComparison.OrdinalIgnoreCase) ||
+                !File.Exists(preparedMarker))
+            {
+                log?.Invoke(
+                    $"[Rust] horizon-prepare đã thoát, nhưng Sunrise vẫn báo chưa chuẩn bị xong hoặc chưa thấy {preparedMarker}. " +
+                    "Chạy Sunrise prepare để đồng bộ tài nguyên theo đúng build mà lệnh play sử dụng.");
+                status?.Invoke("Đang hoàn tất trạng thái tài nguyên Horizon...");
+                await RunCliAsync(instance, new[] { "prepare" }, log, ct).ConfigureAwait(false);
+                statusOutput = await RunCliAsync(instance, new[] { "status" }, log, ct).ConfigureAwait(false);
+            }
+
+            completedPinnedHorizonPrepare =
+                !statusOutput.Contains("needs preparing:", StringComparison.OrdinalIgnoreCase) &&
+                File.Exists(preparedMarker);
+            if (!completedPinnedHorizonPrepare)
+                throw new InvalidDataException(
+                    "Sunrise vẫn chưa nhận tài nguyên Horizon đã chuẩn bị. Hãy xem nhật ký Prepare; " +
+                    $"đang thiếu tệp: {preparedMarker}");
             log?.Invoke(
-                $"[Rust] horizon-prepare đã hoàn tất thành công cho Minecraft {minecraftVersion}; " +
-                "bỏ qua trạng thái needs preparing cũ của Sunrise CLI khi tiếp tục khởi chạy.");
+                $"[Rust] Horizon đã chuẩn bị Minecraft {minecraftVersion} và Sunrise đã xác nhận tệp tài nguyên hoàn tất.");
         }
 
         if (statusOutput.Contains("none installed", StringComparison.OrdinalIgnoreCase) ||
@@ -1304,3 +1323,4 @@ public sealed class HorizonRustService
         try { if (File.Exists(path)) File.Delete(path); } catch { }
     }
 }
+

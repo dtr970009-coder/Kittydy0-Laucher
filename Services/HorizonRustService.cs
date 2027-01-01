@@ -19,7 +19,7 @@ public sealed class HorizonRustService
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     private static readonly Regex InstalledBuildRow = new(
-        @"(?m)^\s*\*\s*(?<tag>[A-Za-z0-9._-]+)\s+Minecraft\s+26\.3\b",
+        @"(?m)^\s*\*\s*(?<tag>[A-Za-z0-9._-]+)\s+Minecraft\s+(?<minecraft>[A-Za-z0-9._-]+)\b",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     public string CliPath => ResolveCliPath();
@@ -59,6 +59,7 @@ public sealed class HorizonRustService
         Action<string>? log,
         Action<string>? status,
         string? alternativeArgs,
+        Func<string, CancellationToken, Task> ensureMinecraftVersion,
         CancellationToken ct)
     {
         if (!IsAvailable)
@@ -114,16 +115,11 @@ public sealed class HorizonRustService
             throw new InvalidOperationException(
                 "KittyDy0 đã kiểm tra JDK 25 nhưng Sunrise CLI vẫn chưa nhận Java. Hãy xem Nhật ký Sunrise để biết bước cài Java nào chưa hoàn tất rồi thử lại.");
 
-        // GameRunner installs Mojang's 26.3 manifest and client into this instance
-        // before Horizon starts. Keep this guard for interrupted or missing installs.
-        if (statusOutput.Contains("missing: no versions/26.3/26.3", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException(
-                $"Horizon không tìm thấy Minecraft Java 26.3 trong thư mục instance {instance.GameDir}. Hãy bấm Tải & chơi để thử cài lại, rồi xem Nhật ký nếu vẫn lỗi.");
-
         if (statusOutput.Contains("needs preparing:", StringComparison.OrdinalIgnoreCase))
         {
-            // An installed nightly can become stale when Mojang changes the pinned 26.3
-            // dependencies. Check the current published Horizon build before preparing.
+            // An installed nightly can move to a different Minecraft version. Follow the
+            // version in its own research-lock instead of assuming 26.3 forever.
+            // Check the current published Horizon build before preparing.
             // Installing a newer tag creates a separate build directory; the user's worlds,
             // instances and old build are left untouched. This config leaves build_tag and
             // last_build unset, so Sunrise selects the most recently installed build.
@@ -165,11 +161,14 @@ public sealed class HorizonRustService
             // The local launcher may rewrite or hold a Mojang-republished 26.3.json
             // that this Horizon build does not pin. Fetch the exact manifest hash recorded
             // by this build's own research-lock.json into .local/minecraft/<version>/manifest.json.
-            var minecraftDir = FindMinecraftDirectory(statusOutput);
             var buildDir = FindBuildDirectory(statusOutput);
             status?.Invoke("Đang tải và xác minh metadata Minecraft chính thức từ Mojang...");
             var pinnedManifest = await EnsurePinnedMinecraftManifestAsync(
                 buildDir, log, status, ct).ConfigureAwait(false);
+            var minecraftVersion = await ReadMinecraftVersionFromManifestAsync(
+                pinnedManifest, ct).ConfigureAwait(false);
+            await ensureMinecraftVersion(minecraftVersion, ct).ConfigureAwait(false);
+            var minecraftDir = Path.GetFullPath(instance.GameDir);
 
             // Fill the selected Minecraft library cache from the exact pinned manifest,
             // not from the launcher-rewritten version JSON.
@@ -182,18 +181,17 @@ public sealed class HorizonRustService
             await EnsureOriginalMojangVersionJsonAsync(
                 minecraftDir, buildDir, pinnedManifest, log, status, ct).ConfigureAwait(false);
 
-            status?.Invoke("Đang chuẩn bị tài nguyên Horizon từ Minecraft 26.3...");
+            status?.Invoke($"Đang chuẩn bị tài nguyên Horizon từ Minecraft {minecraftVersion}...");
             await RunCliAsync(instance, new[] { "prepare" }, log, ct).ConfigureAwait(false);
             statusOutput = await RunCliAsync(instance, new[] { "status" }, log, ct).ConfigureAwait(false);
         }
 
         if (statusOutput.Contains("none installed", StringComparison.OrdinalIgnoreCase) ||
-            statusOutput.Contains("missing: no versions/26.3/26.3", StringComparison.OrdinalIgnoreCase) ||
             statusOutput.Contains("missing: no Java runtime found", StringComparison.OrdinalIgnoreCase) ||
             Regex.IsMatch(statusOutput, @"(?im)^\s*old Java\b") ||
             statusOutput.Contains("needs preparing:", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException(
-                "Horizon vẫn chưa sẵn sàng. Kiểm tra Nhật ký; cần engine đã cài, Minecraft Java 26.3 và Java 25 JDK để hoàn tất chuẩn bị.");
+                "Horizon vẫn chưa sẵn sàng. Kiểm tra Nhật ký; cần engine đã cài, đúng phiên bản Minecraft mà build yêu cầu và Java 25 JDK để hoàn tất chuẩn bị.");
 
         status?.Invoke("Engine Rust đã sẵn sàng.");
         return latestTag ?? instance.SunriseBuildTag ?? "Horizon";
@@ -204,24 +202,19 @@ public sealed class HorizonRustService
         Timeout = TimeSpan.FromMinutes(2)
     };
 
-    private static string FindMinecraftDirectory(string statusOutput)
+    private static async Task<string> ReadMinecraftVersionFromManifestAsync(
+        string manifestPath,
+        CancellationToken ct)
     {
-        // The CLI status output includes: "ok 26.3 found at <game-folder>".
-        var match = Regex.Match(statusOutput,
-            @"(?im)^\s*ok\s+26\.3 found at\s+(.+?)\s*$");
-        if (match.Success)
-        {
-            var path = match.Groups[1].Value.Trim().Trim('"');
-            if (Directory.Exists(path)) return Path.GetFullPath(path);
-        }
-
-        // Keep the same default location shown by the CLI on a standard Windows installation.
-        var fallback = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), ".minecraft");
-        if (Directory.Exists(fallback)) return Path.GetFullPath(fallback);
-
-        throw new DirectoryNotFoundException(
-            "Không xác định được thư mục Minecraft 26.3 từ Sunrise CLI. Hãy kiểm tra lại đường dẫn .minecraft.");
+        using var document = JsonDocument.Parse(
+            await File.ReadAllTextAsync(manifestPath, ct).ConfigureAwait(false));
+        var version = document.RootElement.TryGetProperty("id", out var id)
+            ? id.GetString()
+            : null;
+        if (string.IsNullOrWhiteSpace(version) ||
+            !Regex.IsMatch(version, @"^[A-Za-z0-9._-]+$"))
+            throw new InvalidDataException("Metadata Mojang đã ghim không có ID phiên bản Minecraft hợp lệ.");
+        return version;
     }
 
     private static string FindBuildDirectory(string statusOutput)
@@ -245,7 +238,7 @@ public sealed class HorizonRustService
     /// <summary>
     /// Downloads the exact Mojang version manifest pinned by this Horizon build.
     /// The manifest is stored inside the build's private .local/minecraft cache, as required
-    /// by horizon-prepare; the user's .minecraft/versions/26.3/26.3.json is never overwritten.
+    /// by horizon-prepare; the user's version files are never written outside this instance.
     /// </summary>
     private async Task<string> EnsurePinnedMinecraftManifestAsync(
         string buildDirectory,

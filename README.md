@@ -1,4 +1,4 @@
-# KittyDy0 Launcher 6.1.2
+# KittyDy0 Launcher 6.1.3
 
 ## Minecraft Rust (Sunrise/Horizon)
 - Tab Instance -> `+ Rust` -> `TẢI & CHƠI MINECRAFT RUST`.
@@ -7,7 +7,7 @@
 - Nhật ký đồ họa ghi tên lỗi Vulkan đầy đủ, ví dụ `VK_ERROR_INITIALIZATION_FAILED` cho `VkResult -3`.
 - Có thể chạy nhiều cửa sổ Minecraft từ cùng launcher. Khi game đang chạy, lần bấm Chơi tiếp theo sẽ hỏi xác nhận trước khi mở thêm; nút dừng sẽ đóng tất cả game đang chạy.
 - Tài khoản Offline chạy chơi đơn, LAN và máy chủ cho phép Offline. Máy chủ yêu cầu tài khoản online cần tài khoản Microsoft sở hữu Minecraft Java.
-- Khi tạo instance Rust, KittyDy0 cài Minecraft Java 26.3 trực tiếp vào `instances\\<instance>\\minecraft`; nếu tải dở, nút Tải & chơi tự thử cài lại.
+- Khi bấm Tải & chơi, KittyDy0 đọc phiên bản Minecraft từ `research-lock.json` của build Horizon rồi cài đúng bản vào `instances\\<instance>\\minecraft`.
 - Instance Rust lưu Sunrise/Horizon, JDK 25, phiên Minecraft và session tạm dưới thư mục instance; dữ liệu Rust cũ ở thư mục dùng chung được sao chép sang instance lần đầu chạy.
 - KittyDy0 tự cài Microsoft OpenJDK 25 khi thiếu, tải build Horizon, tải bù thư viện Windows x64 còn thiếu và xác minh từng file bằng SHA-1 trước khi chuẩn bị game.
 - Metadata Minecraft được kiểm SHA-1 theo `research-lock.json` của build Horizon; không bị chặn nếu catalog Mojang đổi SHA-1 sau khi build được phát hành.
@@ -23,7 +23,7 @@ dotnet publish KittyDy0Launcher.csproj -c Release -r win-x64 --self-contained tr
 & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer.iss
 ```
 
-Bộ cài chứa launcher, Sunrise CLI Offline và thông báo giấy phép. KittyDy0 tải Minecraft Java 26.3 từ metadata Mojang vào instance Rust, rồi tải JDK 25, build Horizon và thư viện còn thiếu khi cần. Không cần chép dữ liệu tài khoản hoặc thư mục .minecraft từ máy phát triển.
+Bộ cài chứa launcher, Sunrise CLI Offline và thông báo giấy phép. KittyDy0 đọc phiên bản đã ghim trong build Horizon và tải Minecraft Java tương ứng từ metadata Mojang vào instance Rust, rồi tải JDK 25, build Horizon và thư viện còn thiếu khi cần. Không cần chép dữ liệu tài khoản hoặc thư mục .minecraft từ máy phát triển.
 
 ## Chay thu nhanh (khong can Setup)
 dotnet run

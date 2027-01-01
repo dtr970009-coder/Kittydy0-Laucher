@@ -1,4 +1,4 @@
-# KittyDy0 Launcher 6.1.4
+# KittyDy0 Launcher 6.1.5
 
 ## Minecraft Rust (Sunrise/Horizon)
 - Tab Instance -> `+ Rust` -> `TẢI & CHƠI MINECRAFT RUST`.

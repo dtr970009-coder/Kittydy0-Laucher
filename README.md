@@ -1,4 +1,7 @@
-# KittyDy0 Launcher 6.1.6
+# KittyDy0 Launcher 6.1.7
+
+## Giao diện nhìn xuyên
+- Khi bật nhìn xuyên desktop, launcher chọn chữ đen hoặc trắng theo độ sáng hình nền Windows và giữ lớp kính Liquid Glass trong suốt hơn.
 
 ## Minecraft Rust (Sunrise/Horizon)
 - Tab Instance -> `+ Rust` -> `TẢI & CHƠI MINECRAFT RUST`.

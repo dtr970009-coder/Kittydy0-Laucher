@@ -1,9 +1,11 @@
 using System.Diagnostics;
 using KittyDy0Launcher.Controls;
+using Microsoft.Win32;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 
@@ -33,16 +35,22 @@ public partial class MainWindow : LiquidGlassWindow
         _vm.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName == nameof(MainViewModel.BackgroundImage))
-                Dispatcher.InvokeAsync(GlassBackdrop.Invalidate, System.Windows.Threading.DispatcherPriority.Render);
+                Dispatcher.InvokeAsync(() =>
+                {
+                    GlassBackdrop.Invalidate();
+                    ApplyAdaptiveTextContrast();
+                }, DispatcherPriority.Render);
         };
 
-        ThemeManager.Changed += ApplyNavDock; // đổi vị trí menu trong Cài đặt thì áp dụng ngay
+        ThemeManager.Changed += ThemeChanged; // đổi vị trí menu và độ tương phản chữ thì áp dụng ngay
+        SystemEvents.UserPreferenceChanged += SystemUserPreferenceChanged;
 
         SingleInstance.ActivateRequested += BringToFront;
         SingleInstance.FileRequested += OnFileRequested;
         Closed += (_, _) =>
         {
-            ThemeManager.Changed -= ApplyNavDock;
+            ThemeManager.Changed -= ThemeChanged;
+            SystemEvents.UserPreferenceChanged -= SystemUserPreferenceChanged;
             SingleInstance.ActivateRequested -= BringToFront;
             SingleInstance.FileRequested -= OnFileRequested;
         };
@@ -66,6 +74,7 @@ public partial class MainWindow : LiquidGlassWindow
         {
             // Ảnh nền làm nguồn khúc xạ cho mọi thấu kính kính-lỏng
             GlassBackdrop.SetSource(_vm.DesktopTransparent ? null : BackdropArt);
+            ApplyAdaptiveTextContrast();
 
             // Vị trí thanh menu theo cá nhân hóa (đặt trước khi định vị chỉ báo)
             ApplyNavDock();
@@ -300,9 +309,16 @@ public partial class MainWindow : LiquidGlassWindow
         BackdropArt.Visibility = enabled ? Visibility.Collapsed : Visibility.Visible;
         if (enabled && _vm.LiquidGlassOn)
         {
+            // Kính sáng trên wallpaper sáng, kính tối trên wallpaper tối. Lớp phủ nhẹ hơn
+            // để desktop vẫn nhìn xuyên qua, trong khi viền, gloss và bóng Liquid Glass còn nguyên.
+            var lightBackground = TryGetVisibleBackgroundLuminance(out var luminance) && luminance >= 0.179;
             var tint = new LinearGradientBrush(
-                Color.FromArgb(0xCC, 0x29, 0x1A, 0x24),
-                Color.FromArgb(0xB8, 0x16, 0x0D, 0x18), 90);
+                lightBackground
+                    ? Color.FromArgb(0x78, 0xFF, 0xFF, 0xFF)
+                    : Color.FromArgb(0x78, 0x29, 0x1A, 0x24),
+                lightBackground
+                    ? Color.FromArgb(0x62, 0xFF, 0xFF, 0xFF)
+                    : Color.FromArgb(0x62, 0x16, 0x0D, 0x18), 90);
             tint.Freeze();
             Resources["LgDesktopTint"] = tint;
         }
@@ -311,6 +327,118 @@ public partial class MainWindow : LiquidGlassWindow
         WindowFrame.BorderBrush = enabled
             ? new SolidColorBrush(Color.FromArgb(0x55, 0xFF, 0xE5, 0x7F))
             : new SolidColorBrush(Color.FromArgb(0x33, 0xFF, 0xE5, 0x7F));
+        ApplyAdaptiveTextContrast();
+    }
+
+    private void ThemeChanged()
+    {
+        ApplyNavDock();
+        ApplyAdaptiveTextContrast();
+    }
+
+    private void SystemUserPreferenceChanged(object? sender, UserPreferenceChangedEventArgs e)
+    {
+        if (e.Category is not (UserPreferenceCategory.Desktop or UserPreferenceCategory.General) || !_vm.DesktopTransparent)
+            return;
+
+        Dispatcher.BeginInvoke(new Action(() => ApplyDesktopTransparency(true)), DispatcherPriority.Background);
+    }
+
+    /// <summary>Trong chế độ nhìn xuyên, chọn chữ đen/trắng theo độ sáng wallpaper hiện tại.</summary>
+    private void ApplyAdaptiveTextContrast()
+    {
+        var prefs = ThemeManager.Prefs.Clone();
+        if (_vm.DesktopTransparent && _vm.LiquidGlassOn && TryGetVisibleBackgroundLuminance(out var luminance))
+            prefs.TextColor = luminance >= 0.179 ? "#111111" : "#FFFFFF";
+
+        // Dùng bản sao để màu tự động không ghi đè màu chữ người dùng đã lưu trong Cài đặt.
+        ThemePersonalizer.Apply(prefs, _vm.LiquidGlassOn);
+    }
+
+    private bool TryGetVisibleBackgroundLuminance(out double luminance)
+    {
+        if (_vm.DesktopTransparent && TryGetDesktopWallpaperLuminance(out luminance)) return true;
+        if (_vm.BackgroundImage is BitmapSource image && TryGetAverageLuminance(image, out luminance)) return true;
+        luminance = 0;
+        return false;
+    }
+
+    private static bool TryGetDesktopWallpaperLuminance(out double luminance)
+    {
+        luminance = 0;
+        try
+        {
+            var path = Registry.GetValue(
+                @"HKEY_CURRENT_USER\Control Panel\Desktop", "WallPaper", null) as string;
+            if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+            {
+                luminance = ColorLuminance(SystemColors.DesktopColor);
+                return true;
+            }
+
+            using var stream = File.OpenRead(path);
+            var decoder = BitmapDecoder.Create(
+                stream, BitmapCreateOptions.IgnoreImageCache, BitmapCacheOption.OnLoad);
+            var frame = decoder.Frames.FirstOrDefault();
+            return frame != null && TryGetAverageLuminance(frame, out luminance);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static bool TryGetAverageLuminance(BitmapSource source, out double luminance)
+    {
+        luminance = 0;
+        if (source.PixelWidth < 1 || source.PixelHeight < 1) return false;
+
+        try
+        {
+            BitmapSource small = source;
+            var longestSide = Math.Max(source.PixelWidth, source.PixelHeight);
+            if (longestSide > 32)
+            {
+                var scale = 32.0 / longestSide;
+                small = new TransformedBitmap(source, new ScaleTransform(scale, scale));
+            }
+
+            if (small.Format != PixelFormats.Bgra32)
+                small = new FormatConvertedBitmap(small, PixelFormats.Bgra32, null, 0);
+
+            var stride = small.PixelWidth * 4;
+            var pixels = new byte[stride * small.PixelHeight];
+            small.CopyPixels(pixels, stride, 0);
+
+            double total = 0;
+            var count = 0;
+            for (var i = 0; i < pixels.Length; i += 4)
+            {
+                var alpha = pixels[i + 3] / 255.0;
+                var red = pixels[i + 2] * alpha + SystemColors.DesktopColor.R * (1 - alpha);
+                var green = pixels[i + 1] * alpha + SystemColors.DesktopColor.G * (1 - alpha);
+                var blue = pixels[i] * alpha + SystemColors.DesktopColor.B * (1 - alpha);
+                total += 0.2126 * LinearChannel(red) + 0.7152 * LinearChannel(green) + 0.0722 * LinearChannel(blue);
+                count++;
+            }
+
+            if (count == 0) return false;
+            luminance = total / count;
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static double ColorLuminance(Color color) =>
+        0.2126 * LinearChannel(color.R) + 0.7152 * LinearChannel(color.G) + 0.0722 * LinearChannel(color.B);
+
+    private static double LinearChannel(double channel)
+    {
+        var value = channel / 255.0;
+        return value <= 0.04045 ? value / 12.92 : Math.Pow((value + 0.055) / 1.055, 2.4);
     }
 
     private void Window_StateChanged(object? sender, EventArgs e)
